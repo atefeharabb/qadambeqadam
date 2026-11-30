@@ -606,7 +606,7 @@ export function editorPage() {
           <b>پیش‌نمایش زنده</b>
           <button type="button" class="linkbtn" data-sact="open-tab">باز کردن در تب جدید</button>
         </div>
-        <iframe title="پیش‌نمایش زنده" sandbox="allow-scripts allow-forms allow-popups" data-live-preview srcdoc=""></iframe>
+        <iframe title="پیش‌نمایش زنده" sandbox="allow-scripts allow-forms allow-popups" data-live-preview></iframe>
         <div class="editor-actions">
           <button type="button" class="button primary" data-sact="save-edits">ذخیره تغییرات</button>
           <button type="button" class="button outline" data-sact="download-zip">دانلود نسخهٔ جدید (ZIP)</button>

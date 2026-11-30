@@ -29,7 +29,8 @@ import {
   localBuild,
   localHistory,
   userHistory,
-  compressImage
+  compressImage,
+  CSS
 } from "./state.js";
 import * as P from "./pages.js";
 import { findTemplate } from "../engine/catalog.js";
@@ -115,6 +116,7 @@ export function render(page) {
   else if (current === "support") main.innerHTML = P.supportPage();
   syncNav();
   afterRender();
+  focusFieldAfterRender();
   try {
     main.focus({ preventScroll: true });
   } catch (error) {
@@ -127,6 +129,9 @@ function afterRender() {
   if (current === "editor") {
     paintLivePreview();
     loadVersions();
+    document.querySelectorAll("[data-live-preview]").forEach((frame) => {
+      frame.src = previewUrl(P.livePreviewHtml());
+    });
   }
   if (current === "account") syncAvatar();
   if (current === "admin") loadAdmin();
@@ -169,6 +174,17 @@ function paintLivePreview() {
   const frame = document.querySelector("[data-live-preview]");
   if (!frame) return;
   frame.src = previewUrl(P.livePreviewHtml());
+}
+
+function focusFieldAfterRender() {
+  const current = document.activeElement;
+  if (current && current.tagName === "INPUT" && !current.disabled && !current.readOnly && current.offsetParent) {
+    const path = current.getAttribute && current.getAttribute("data-sfield");
+    if (path) {
+      const same = document.querySelector(`[data-sfield="${CSS.escape(path)}"]`);
+      if (same) same.focus({ preventScroll: true });
+    }
+  }
 }
 
 function scheduleLivePreview() {
