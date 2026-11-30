@@ -1,6 +1,6 @@
 /* تولید CSS اختصاصی هر قالب از پالت، فونت و چیدمان انتخابی */
 
-import { mix, luminance, esc, clamp } from "./util.js";
+import { mix, luminance, clamp } from "./util.js";
 import { headerStyles, animStyles, ANIM_BASE } from "./visuals.js";
 
 export const FONT_STACKS = {
@@ -222,6 +222,10 @@ input,textarea,select{font:inherit;color:inherit}
 .cat-arrow{margin-inline-start:auto;color:var(--muted)}
 .menu-list{list-style:none;display:grid;gap:6px;max-width:820px}
 .menu-list li{display:flex;align-items:baseline;gap:10px;padding:14px 0}
+.menu-groups{display:grid;grid-template-columns:1fr;gap:26px}
+@media(min-width:760px){.menu-groups{grid-template-columns:1fr 1fr;align-items:start}}
+.menu-group-title{font-size:1.05rem;margin:0 0 4px;padding-bottom:8px;border-bottom:2px solid var(--a)}
+.menu-list li img.menu-thumb{width:52px;height:52px;flex:none;border-radius:12px;object-fit:cover;align-self:center}
 .menu-list li div b{display:block}
 .menu-list li div span{font-size:.85rem;color:var(--muted)}
 .menu-list .dots{flex:1;border-bottom:1px dotted var(--line)}

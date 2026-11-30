@@ -9,13 +9,6 @@
 /* --- ویزارد --- */
 .grid2{display:grid;gap:0 16px}
 @media(min-width:620px){.grid2{grid-template-columns:1fr 1fr}}
-.biz-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
-@media(min-width:640px){.biz-grid{grid-template-columns:repeat(3,1fr)}}
-@media(min-width:900px){.biz-grid{grid-template-columns:repeat(4,1fr)}}
-.biz-card{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:#fff;border-radius:16px;padding:14px;text-align:right;font-weight:700;font-size:.86rem;color:var(--ink-2);transition:border-color .15s,box-shadow .15s,transform .15s}
-.biz-card span{font-size:1.25rem}
-.biz-card:hover{border-color:#c9cbe0;transform:translateY(-1px)}
-.biz-card.on{border-color:var(--p);background:var(--psoft);color:var(--pdark);box-shadow:0 8px 18px #6558e81f}
 .palette-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 @media(min-width:620px){.palette-grid{grid-template-columns:repeat(4,1fr)}}
 .palette{display:flex;align-items:center;gap:5px;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;background:#fff;padding:10px;font-size:.76rem;color:var(--muted);font-weight:700}
@@ -48,8 +41,6 @@
 .custom-list{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
 .custom-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px dashed var(--line);border-radius:12px;padding:8px 12px;font-size:.84rem;background:#fbfcff}
 .feature-choices{gap:8px}
-.suggest-box{display:flex;flex-direction:column;gap:4px;border:1px solid #d9d4ff;background:var(--psoft);border-radius:16px;padding:14px 16px;margin:16px 0;font-size:.85rem;color:var(--pdark)}
-.suggest-box b{font-size:.98rem}
 
 /* --- قالب‌ها --- */
 .tpl-recommended .tpl-grid{margin-bottom:10px}
@@ -117,9 +108,6 @@
 .auth-grid .panel{box-shadow:var(--shadow-sm)}
 .auth-grid .panel h2:first-child{margin-top:0}
 .auth-form{display:flex;flex-direction:column;gap:0}
-.tabs{display:flex;gap:6px;background:var(--line-soft);border-radius:14px;padding:4px;margin-bottom:14px;width:fit-content}
-.tab{border:0;background:none;border-radius:10px;padding:7px 18px;font-size:.85rem;font-weight:700;color:var(--muted)}
-.tab.on{background:#fff;color:var(--pdark);box-shadow:var(--shadow-sm)}
 
 /* --- پنل مدیریت --- */
 .stat-cards{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:16px 0}
@@ -140,7 +128,6 @@
 .admin-tpl small{display:block;color:var(--muted);font-size:.68rem}
 
 @media(max-width:600px){
-  .biz-grid{grid-template-columns:repeat(2,1fr)}
   .modal iframe{min-height:400px}
   .tpl-thumb-wrap{height:150px}
   .tpl-thumb{transform:scale(.2)}
@@ -166,14 +153,10 @@
 .setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px dashed var(--line)}
 .setting-row:last-of-type{border-bottom:0}
 .setting-row b{display:block;font-size:.9rem}
-.size-group{display:flex;gap:6px}
 .auth-form .alert{margin-top:10px}
 
 /* --- محصول‌ها در ویرایشگر --- */
 .product-list{display:grid;gap:10px;margin-bottom:12px}
-.product-row{border:1px solid var(--line);border-radius:14px;padding:12px;background:#fbfcff}
-.product-row .field{margin-bottom:8px}
-.product-row-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font-size:.85rem}
 
 /* --- انیمیشن‌های حرفه‌ای پلتفرم --- */
 @keyframes floatIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -262,4 +245,43 @@
   .preview-frame iframe{height:70vh;min-height:420px}
   .result-grid{grid-template-columns:1fr}
   .studio-screen,.result-screen{overflow-x:clip}
+}
+
+/* --- ویرایشگر محصول و منو در ویزارد و ویرایشگر --- */
+.inline-editor{border-top:1px dashed var(--line);padding-top:12px;margin-top:4px}
+.item-card{border:1px solid var(--line);border-radius:16px;background:#fbfcff;padding:12px;display:flex;flex-direction:column;gap:8px}
+.item-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.85rem}
+.item-card-body{display:flex;gap:12px;align-items:flex-start}
+.item-thumb{width:84px;height:84px;flex:none;border-radius:14px;background:#eef1fa;display:grid;place-items:center;overflow:hidden;font-size:1.4rem;border:1px solid var(--line)}
+.item-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb-letter{font-weight:800;color:var(--muted);font-size:1rem;line-height:1}
+.item-thumb.sm{width:54px;height:54px;border-radius:12px;font-size:1.1rem}
+.item-fields{flex:1;min-width:0}
+.item-upload{align-self:flex-start;margin-top:0}
+.uploadbtn.sm{margin-top:0;padding:7px 10px;font-size:.76rem;min-height:34px}
+.menu-editor{display:flex;flex-direction:column;gap:12px;margin-bottom:12px}
+.menu-cat-card{border:1px solid var(--line);border-radius:16px;padding:12px;background:#fbfcff}
+.menu-cat-head{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}
+.menu-cat-head .field{flex:1 1 200px;margin:0}
+.menu-item-list{display:flex;flex-direction:column;gap:10px}
+.menu-item-edit{display:flex;gap:10px;align-items:flex-start;border-top:1px dashed var(--line);padding-top:10px}
+.menu-item-fields{flex:1;min-width:0}
+.menu-item-tools{display:flex;flex-direction:column;gap:4px;align-items:stretch;min-width:76px}
+.download-hint{flex:1 0 100%;margin:2px 0 0;font-size:.78rem;line-height:1.9;color:var(--muted)}
+.projects-note{margin:0 0 14px}
+
+@media(max-width:600px){
+  .item-card-body{display:grid;grid-template-columns:56px 1fr}
+  .item-thumb{width:56px;height:56px;border-radius:12px}
+  .item-thumb.sm{width:44px;height:44px}
+  .item-card-head b{overflow-wrap:anywhere}
+  .item-fields .grid2,.menu-item-fields .grid2{grid-template-columns:1fr 1fr;gap:0 8px}
+  .menu-item-edit{display:grid;grid-template-columns:44px 1fr}
+  .menu-item-tools{grid-column:1/-1;flex-direction:row;justify-content:flex-end;align-items:center}
+  .menu-cat-head .field{flex:1 1 100%}
+  .download-hint{font-size:.75rem}
+  .project-card .tpl-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+  .project-card .tpl-actions .button{flex:none;min-height:44px;width:100%}
+  .project-card .tpl-actions .button:first-child{grid-column:1/-1}
+  .project-card .tpl-actions .linkbtn{grid-column:1/-1;justify-self:start}
 }

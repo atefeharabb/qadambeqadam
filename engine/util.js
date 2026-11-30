@@ -113,10 +113,6 @@ export function waHref(value, fallbackText = "") {
 }
 
 /** فقط data URL تصویری مجاز است */
-export function isImageDataUrl(value) {
-  return /^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=\s]+$/i.test(String(value || "").slice(0, 2000000));
-}
-
 export function dataUrlInfo(dataUrl) {
   const match = String(dataUrl || "").match(/^data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,([A-Za-z0-9+/=]+)$/i);
   if (!match) return null;

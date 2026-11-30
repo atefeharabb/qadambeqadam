@@ -358,19 +358,6 @@ export function findTemplate(id) {
   return TEMPLATES.find((item) => item.id === id) || null;
 }
 
-export function templatesByCategory() {
-  const groups = new Map();
-  for (const item of TEMPLATES) {
-    if (!groups.has(item.category)) groups.set(item.category, []);
-    groups.get(item.category).push(item);
-  }
-  return [...groups.entries()].map(([key, items]) => ({
-    key,
-    label: TEMPLATE_CATEGORIES[key] || key,
-    items
-  }));
-}
-
 /** امتیازدهی: موضوع ۴۰، امکانات ۳۰، صفحات ۲۰، سبک طراحی ۱۰ */
 export function scoreTemplate(template, profile) {
   const data = profile || {};

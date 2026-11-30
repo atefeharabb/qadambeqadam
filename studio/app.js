@@ -21,22 +21,23 @@ import {
   deleteLocalProject,
   downloadHtml,
   downloadZip,
+  downloadProjectHtml,
+  downloadProjectZip,
   openPreviewTab,
   applyPalette,
   palettePresets,
   templatePreview,
   localBuild,
-  localHistory,
   userHistory,
   compressImage,
   applyTemplate
 } from "./state.js";
 import * as P from "./pages.js";
 import { findTemplate } from "../engine/catalog.js";
+import { faNumber } from "../engine/util.js";
 
 const main = document.getElementById("main");
 const PAGES = ["build", "templates", "result", "editor", "projects", "account", "admin", "publish", "hosting", "support"];
-const thumbUrls = [];
 let current = "home";
 let liveTimer = null;
 let modalEl = null;
@@ -62,11 +63,6 @@ function ping(message) {
   toast.classList.add("show");
   clearTimeout(ping.timer);
   ping.timer = setTimeout(() => toast.classList.remove("show"), 2600);
-}
-
-function revokeThumbs() {
-  thumbUrls.forEach((url) => URL.revokeObjectURL(url));
-  thumbUrls.length = 0;
 }
 
 function syncNav() {
@@ -102,7 +98,6 @@ function syncAvatar() {
 
 export function render(page) {
   current = PAGES.indexOf(page) !== -1 ? page : "build";
-  revokeThumbs();
   if (current === "build") main.innerHTML = P.wizardPage();
   else if (current === "templates") main.innerHTML = P.templatesPage();
   else if (current === "result") main.innerHTML = P.resultPage();
@@ -135,7 +130,7 @@ function afterRender() {
   if (current === "account") syncAvatar();
   if (current === "admin") loadAdmin();
   if (current === "projects") loadProjects();
-  if (current === "result" && S.result && S.result.needsLoad) loadResultPreview();
+  if (current === "result" && S.result && (S.result.needsLoad || (!S.result.preview && !S.result.previewError))) loadResultPreview();
 }
 
 function mountThumbnails() {
@@ -227,12 +222,17 @@ function scheduleLivePreview() {
   liveTimer = setTimeout(paintLivePreview, 350);
 }
 
+/* بعد از باز کردن دوبارهٔ سایت، پیش‌نمایش از روی داده‌های فرم ساخته می‌شود (نسخهٔ جدید ساخته نمی‌شود) */
 async function loadResultPreview() {
   try {
-    await generateWebsite();
+    if (API.apiMode()) await generateWebsite();
+    else if (S.result) S.result.preview = localBuild().singleHtml;
   } catch (error) {
+    if (S.result) S.result.previewError = true;
     ping(error.message || "تولید پیش‌نمایش ناموفق بود.");
   }
+  if (S.result && S.result.preview) S.result.previewError = false;
+  if (S.result) S.result.needsLoad = false;
   if (current === "result") render("result");
 }
 
@@ -410,16 +410,12 @@ async function onAction(element) {
     const info = findTemplate(value);
     if (!info) return;
     applyTemplate(info.id);
+    S.step = 1;
+    S.error = "";
     saveState(true);
-    element.setAttribute("disabled", "true");
-    await run(async () => {
-      if (API.apiMode()) {
-        await API.ensureSession();
-        await saveProject();
-      }
-      await generateWebsite();
-      go("result");
-    }, "سایت ساخته شد.");
+    go("build");
+    scrollToStep();
+    ping(`قالب «${info.nameFa}» انتخاب شد. سوال‌های این مرحله مخصوص همین قالب است.`);
     return;
   }
   if (act === "device") {
@@ -433,7 +429,15 @@ async function onAction(element) {
     return;
   }
   if (act === "download-zip") {
-    await run(downloadZip, "فایل ZIP دانلود شد.");
+    await run(downloadZip, "فایل ZIP آماده شد.");
+    return;
+  }
+  if (act === "download-project-html") {
+    await run(() => downloadProjectHtml(value), "فایل HTML پروژه ذخیره شد.");
+    return;
+  }
+  if (act === "download-project-zip") {
+    await run(() => downloadProjectZip(value), "فایل ZIP پروژه ذخیره شد.");
     return;
   }
   if (act === "open-tab") {
@@ -454,8 +458,17 @@ async function onAction(element) {
     return;
   }
   if (act === "delete-project") {
-    if (!window.confirm("این پروژه از تاریخچهٔ مرورگر حذف شود؟")) return;
+    if (!window.confirm("این پروژه حذف شود؟")) return;
+    if (API.apiMode()) {
+      await run(async () => {
+        await API.apiJson(`/api/projects/${value}`, { method: "DELETE" });
+        if (S.projectId === value) S.projectId = "";
+        await loadProjects();
+      }, "پروژه حذف شد.");
+      return;
+    }
     deleteLocalProject(value);
+    if (S.localProjectId === value) S.localProjectId = "";
     saveState(true);
     render("projects");
     ping("پروژه حذف شد.");
@@ -537,14 +550,47 @@ async function onAction(element) {
     if (!Array.isArray(S.data.products)) S.data.products = [];
     S.data.products.push({ name: "", price: "", tag: "", text: "", image: "" });
     saveState(true);
-    render("editor");
+    render(current);
     return;
   }
   if (act === "remove-product") {
     if (Array.isArray(S.data.products) && S.data.products[index] !== undefined) {
       S.data.products.splice(index, 1);
       saveState(true);
-      render("editor");
+      render(current);
+    }
+    return;
+  }
+  if (act === "add-menu-category") {
+    if (!Array.isArray(S.data.menu)) S.data.menu = [];
+    S.data.menu.push({ name: `دستهٔ ${faNumber(S.data.menu.length + 1)}`, items: [{ name: "", price: "", text: "", image: "" }] });
+    saveState(true);
+    render(current);
+    return;
+  }
+  if (act === "remove-menu-category") {
+    if (Array.isArray(S.data.menu) && S.data.menu[index]) {
+      S.data.menu.splice(index, 1);
+      saveState(true);
+      render(current);
+    }
+    return;
+  }
+  if (act === "add-menu-item") {
+    if (Array.isArray(S.data.menu) && S.data.menu[index]) {
+      if (!Array.isArray(S.data.menu[index].items)) S.data.menu[index].items = [];
+      S.data.menu[index].items.push({ name: "", price: "", text: "", image: "" });
+      saveState(true);
+      render(current);
+    }
+    return;
+  }
+  if (act === "remove-menu-item") {
+    const itemIndex = Number(element.getAttribute("data-ii"));
+    if (Array.isArray(S.data.menu) && S.data.menu[index] && Array.isArray(S.data.menu[index].items)) {
+      S.data.menu[index].items.splice(itemIndex, 1);
+      saveState(true);
+      render(current);
     }
     return;
   }
@@ -601,6 +647,29 @@ document.addEventListener("click", (event) => {
 });
 
 document.addEventListener("input", (event) => {
+  const menuField = event.target.closest("[data-menu-field]");
+  if (menuField) {
+    const ci = Number(menuField.getAttribute("data-ci"));
+    const ii = Number(menuField.getAttribute("data-ii"));
+    const key = menuField.getAttribute("data-menu-field");
+    const group = Array.isArray(S.data.menu) ? S.data.menu[ci] : null;
+    if (group && Array.isArray(group.items) && group.items[ii]) {
+      group.items[ii][key] = menuField.value;
+      saveState();
+      scheduleLivePreview();
+    }
+    return;
+  }
+  const menuCat = event.target.closest("[data-menu-cat]");
+  if (menuCat) {
+    const ci = Number(menuCat.getAttribute("data-menu-cat"));
+    if (Array.isArray(S.data.menu) && S.data.menu[ci]) {
+      S.data.menu[ci].name = menuCat.value;
+      saveState();
+      scheduleLivePreview();
+    }
+    return;
+  }
   const productField = event.target.closest("[data-product-field]");
   if (productField) {
     const key = productField.getAttribute("data-product-field");
@@ -646,7 +715,26 @@ document.addEventListener("change", async (event) => {
       S.data.products[rowIndex].image = await compressImage(file);
       saveState(true);
       ping("تصویر محصول ثبت شد.");
-      render("editor");
+      render(current);
+    } catch (error) {
+      ping(error.message || "تصویر انتخاب نشد.");
+    }
+    return;
+  }
+  const menuImage = event.target.closest("[data-menu-image]");
+  if (menuImage) {
+    const file = menuImage.files && menuImage.files[0];
+    const [ci, ii] = String(menuImage.getAttribute("data-menu-image") || "")
+      .split(":")
+      .map(Number);
+    menuImage.value = "";
+    const group = Array.isArray(S.data.menu) ? S.data.menu[ci] : null;
+    if (!file || !group || !Array.isArray(group.items) || !group.items[ii]) return;
+    try {
+      group.items[ii].image = await compressImage(file);
+      saveState(true);
+      ping("عکس آیتم منو ثبت شد.");
+      render(current);
     } catch (error) {
       ping(error.message || "تصویر انتخاب نشد.");
     }

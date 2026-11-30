@@ -2,7 +2,7 @@
 
 import { TEMPLATES, findTemplate } from "./catalog.js";
 import { defaultCopy, mergeCopy, FONT_CHOICES, BUSINESS_TYPES, PAGE_LIBRARY, FEATURE_LIBRARY } from "./content.js";
-import { esc, safeColor, luminance, slugify, clamp, dataUrlInfo } from "./util.js";
+import { esc, safeColor, luminance, slugify, dataUrlInfo } from "./util.js";
 import { buildTokens, buildSiteCss } from "./styles.js";
 import { renderPageBody, renderShell, creditFooter } from "./components.js";
 import { SITE_SCRIPT } from "./script.js";
@@ -76,7 +76,7 @@ export function normalizeDesign(input, template) {
 
 /* ---------- تصاویر ---------- */
 
-export function collectImages(images, limit = 14) {
+export function collectImages(images, limit = Infinity) {
   const source = images || {};
   const list = [];
   const push = (role, value) => {
@@ -99,17 +99,35 @@ function projectProducts(input) {
   const rows = Array.isArray(input) ? input : [];
   return rows
     .filter((row) => row && String(row.name || "").trim())
-    .slice(0, 12)
     .map((row) => ({
       name: String(row.name).trim().slice(0, 90),
       price: String(row.price || "").trim().slice(0, 40),
       text: String(row.text || "").trim().slice(0, 300),
-      tag: String(row.tag || "").trim().slice(0, 40)
+      tag: String(row.tag || "").trim().slice(0, 40),
+      image: String(row.image || "")
     }));
 }
 
+/* دسته‌بندی‌های منو: هر دسته (مثلاً «بار گرم») آیتم‌های خودش را دارد */
+function projectMenu(input) {
+  const groups = Array.isArray(input) ? input : [];
+  return groups
+    .map((group, index) => ({
+      name: String((group && group.name) || `دستهٔ ${index + 1}`).trim().slice(0, 60),
+      items: (Array.isArray(group && group.items) ? group.items : [])
+        .filter((item) => item && String(item.name || "").trim())
+        .map((item) => ({
+          name: String(item.name).trim().slice(0, 90),
+          text: String(item.text || item.desc || "").trim().slice(0, 300),
+          price: String(item.price || "").trim().slice(0, 40),
+          image: String(item.image || "")
+        }))
+    }))
+    .filter((group) => group.items.length);
+}
+
 /* هر خط از متن کاربر یک آیتم است: «عنوان — توضیح» یا «عنوان: توضیح» */
-function parseLines(text, limit = 8) {
+function parseLines(text, limit = Infinity) {
   return String(text || "")
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -135,7 +153,7 @@ export function normalizeProject(project) {
   const businessType = raw.businessType || data.businessType || "custom";
   const pagesInfo = normalizePages(data.pages, data.customPages);
   const sectionKeys = Array.isArray(data.sections)
-    ? data.sections.filter((key) => typeof key === "string" && /^[a-z-]{2,24}$/.test(key)).slice(0, 20)
+    ? data.sections.filter((key) => typeof key === "string" && /^[a-z-]{2,24}$/.test(key)).slice(0, 24)
     : [];
   const features = normalizeFeatures(data.features);
   const design = normalizeDesign(data.design || {}, template);
@@ -147,15 +165,40 @@ export function normalizeProject(project) {
   if (aboutText && !customCopy.about) customCopy.about = aboutText;
   const serviceRows = parseLines(content.services);
   const productRows = parseLines(content.products);
+  const products = projectProducts(data.products);
+  const menuGroups = projectMenu(data.menu);
   if (serviceRows.length && !customCopy.services) customCopy.services = serviceRows;
   if (productRows.length && !customCopy.products) customCopy.products = productRows;
   const copy = mergeCopy(defaultCopy(businessType), customCopy);
   if (productRows.length && copy.menu && Array.isArray(copy.menu.items)) {
     copy.menu.items = productRows.map((row) => ({ name: row.name, desc: row.text, price: row.price }));
   }
-  if (serviceRows.length && !sectionKeys.includes("services") && copy.features && Array.isArray(copy.features.items)) {
+  if (menuGroups.length) {
+    copy.menu = {
+      title: copy.menu?.title || "منوی ما",
+      intro: copy.menu?.intro || "دسته‌بندی‌های منو را ببینید.",
+      groups: menuGroups
+    };
+    copy.categories = { title: "دسته‌بندی منو", items: menuGroups.map((group) => group.name) };
+  } else {
+    const tags = [...new Set(products.map((item) => item.tag).filter(Boolean))];
+    if (tags.length) copy.categories = { title: copy.categories?.title || "دسته‌بندی محصولات", items: tags };
+  }
+  if (businessType === "blog" && serviceRows.length) {
+    /* موضوع‌های مجله در بخش دسته‌بندی‌ها نمایش داده می‌شوند */
+    copy.categories = { title: copy.categories?.title || "موضوع‌ها", items: serviceRows.map((row) => row.title) };
+  } else if (serviceRows.length && !sectionKeys.includes("services") && copy.features && Array.isArray(copy.features.items)) {
     copy.features.items = serviceRows.map((row) => ({ icon: "◆", title: row.title, text: row.text }));
   }
+
+  /* بخش دسته‌بندی فقط با فعال بودن امکانش نمایش داده می‌شود؛ اگر دسته‌ای وجود دارد، روشنش می‌کنیم */
+  if ((copy.categories?.items || []).length && !features.includes("categories")) features.push("categories");
+
+  /* هر متنی که کاربر نوشته باید در سایت دیده شود: اگر قالب بخش مربوط را ندارد، اضافه می‌شود */
+  const finalSections = (sectionKeys.length ? sectionKeys : template.layout.sections).slice();
+  const hasPlace = (key) => finalSections.includes(key) || pagesInfo.pages.includes(key);
+  if (aboutText && !hasPlace("about")) finalSections.push("about");
+  if (serviceRows.length && businessType !== "blog" && !hasPlace("services")) finalSections.push("services");
 
   return {
     id: raw.id || "",
@@ -166,8 +209,8 @@ export function normalizeProject(project) {
     template,
     design,
     features,
-    products: projectProducts(data.products),
-    sections: sectionKeys.length ? sectionKeys : template.layout.sections,
+    products,
+    sections: finalSections,
     pages: pagesInfo.pages,
     customs: pagesInfo.customs,
     brand: {
@@ -275,7 +318,7 @@ function buildCtx(project, mode, branding, images) {
     ctx.copy.products = {
       title: base.title || "محصولات",
       intro: base.intro || "محصول‌های منتخب ما را ببینید.",
-      items: ctx.products.map((row) => ({ name: row.name, text: row.text, price: row.price, tag: row.tag }))
+      items: ctx.products.map((row) => ({ name: row.name, text: row.text, price: row.price, tag: row.tag, image: row.image }))
     };
   }
   ctx.credit = creditFooter(ctx);

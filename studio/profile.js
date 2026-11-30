@@ -72,32 +72,94 @@ export function accountView() {
   </div>`;
 }
 
-export function productsPanel() {
+/* ویرایشگر محصول: هر محصول عکس، نام، قیمت، دسته و توضیح جدا دارد و تعدادش محدود نیست */
+export function productsEditor() {
   const rows = Array.isArray(S.data.products) ? S.data.products : [];
   const body = rows.length
     ? rows
         .map(
-          (row, index) => `<div class="product-row">
-        <div class="product-row-head"><b>${esc(row.name || "محصول " + fa(index + 1))}</b>
+          (row, index) => `<div class="item-card">
+        <div class="item-card-head"><b>${esc(row.name || "محصول " + fa(index + 1))}</b>
           <button type="button" class="linkbtn" data-sact="remove-product" data-index="${index}">حذف</button></div>
-        <div class="grid2">
-          <label class="field"><span class="label">نام</span><input class="input" maxlength="90" value="${esc(row.name || "")}" data-product-field="name" data-index="${index}"></label>
-          <label class="field"><span class="label">قیمت</span><input class="input" maxlength="40" placeholder="۲۵۰٫۰۰۰ تومان" value="${esc(row.price || "")}" data-product-field="price" data-index="${index}"></label>
+        <div class="item-card-body">
+          <span class="item-thumb">${
+            row.image
+              ? `<img src="${esc(row.image)}" alt="${esc(row.name || "تصویر محصول")}">`
+              : `<span class="thumb-letter" aria-hidden="true">${esc((row.name || "؟").trim().slice(0, 1))}</span>`
+          }</span>
+          <div class="item-fields">
+            <div class="grid2">
+              <label class="field"><span class="label">نام محصول</span><input class="input" maxlength="90" value="${esc(row.name || "")}" data-product-field="name" data-index="${index}" placeholder="مثلاً تیشرت کتان"></label>
+              <label class="field"><span class="label">قیمت</span><input class="input" maxlength="40" placeholder="۲۵۰٬۰۰۰ تومان" value="${esc(row.price || "")}" data-product-field="price" data-index="${index}"></label>
+            </div>
+            <label class="field"><span class="label">دسته‌بندی</span><input class="input" maxlength="40" placeholder="مثلاً پوشاک مردانه" value="${esc(row.tag || "")}" data-product-field="tag" data-index="${index}"></label>
+            <label class="field"><span class="label">توضیح کوتاه</span><textarea class="textarea" rows="2" maxlength="300" data-product-field="text" data-index="${index}" placeholder="جنس، ویژگی یا کاربرد محصول">${esc(row.text || "")}</textarea></label>
+          </div>
         </div>
-        <div class="grid2">
-          <label class="field"><span class="label">دسته</span><input class="input" maxlength="40" value="${esc(row.tag || "")}" data-product-field="tag" data-index="${index}"></label>
-          <label class="field"><span class="label">تصویر محصول</span><input class="input" type="file" accept="image/png,image/jpeg,image/webp" data-product-image="${index}"></label>
-        </div>
-        <label class="field"><span class="label">توضیح</span><textarea class="textarea" rows="2" maxlength="300" data-product-field="text" data-index="${index}">${esc(row.text || "")}</textarea></label>
-        ${row.image ? `<small class="note">تصویر انتخاب شده است.</small>` : ""}
+        <label class="uploadbtn sm item-upload"><input type="file" accept="image/png,image/jpeg,image/webp" data-product-image="${index}" hidden>${row.image ? "تغییر عکس محصول" : "افزودن عکس محصول"}</label>
       </div>`
         )
         .join("")
-    : '<p class="note">هنوز محصولی اضافه نکرده‌اید؛ متن‌های نمونهٔ قالب نمایش داده می‌شوند.</p>';
+    : '<p class="note">هنوز محصولی اضافه نکرده‌اید؛ با دکمهٔ زیر اولین محصول را با عکس، نام، قیمت و توضیح اضافه کنید.</p>';
+  return `<div class="product-list">${body}</div>
+    <button type="button" class="button outline" data-sact="add-product">افزودن محصول</button>`;
+}
+
+export function productsPanel() {
   return `<section class="panel">
         <h2>محصول‌ها و آیتم‌ها</h2>
-        <p class="note">هر محصول یا خدمتی که اینجا اضافه کنید با نام، قیمت، توضیح و تصویر در سایت نمایش داده می‌شود (مناسب قالب‌های فروشگاهی، خدماتی و رستورانی).</p>
-        <div class="product-list">${body}</div>
-        <button type="button" class="button outline" data-sact="add-product">افزودن محصول</button>
+        <p class="note">هر محصول با عکس، نام، قیمت، دسته و توضیح در سایت نمایش داده می‌شود. تعداد محصول‌ها و تصاویر محدود نیست.</p>
+        ${productsEditor()}
+      </section>`;
+}
+
+/* ویرایشگر منو: دسته‌بندی‌های دلخواه (مثل بار گرم و بار سرد) و آیتم‌های هر دسته */
+export function menuEditor() {
+  const groups = Array.isArray(S.data.menu) ? S.data.menu : [];
+  const body = groups.length
+    ? groups
+        .map(
+          (group, ci) => `<div class="menu-cat-card">
+        <div class="menu-cat-head">
+          <label class="field"><span class="label">نام دسته‌بندی ${fa(ci + 1)}</span>
+            <input class="input" maxlength="60" value="${esc(group.name || "")}" data-menu-cat="${ci}" placeholder="مثلاً بار گرم"></label>
+          <button type="button" class="linkbtn" data-sact="remove-menu-category" data-index="${ci}">حذف دسته</button>
+        </div>
+        <div class="menu-item-list">${(group.items || [])
+          .map(
+            (item, ii) => `<div class="menu-item-edit">
+          <span class="item-thumb sm">${
+            item.image
+              ? `<img src="${esc(item.image)}" alt="${esc(item.name || "تصویر آیتم")}">`
+              : `<span class="thumb-letter" aria-hidden="true">${esc((item.name || "؟").trim().slice(0, 1))}</span>`
+          }</span>
+          <div class="menu-item-fields">
+            <div class="grid2">
+              <label class="field"><span class="label">نام آیتم</span><input class="input" maxlength="90" value="${esc(item.name || "")}" data-menu-field="name" data-ci="${ci}" data-ii="${ii}" placeholder="مثلاً آیس لاته"></label>
+              <label class="field"><span class="label">قیمت</span><input class="input" maxlength="40" value="${esc(item.price || "")}" data-menu-field="price" data-ci="${ci}" data-ii="${ii}" placeholder="۱۲۰٬۰۰۰ تومان"></label>
+            </div>
+            <label class="field"><span class="label">توضیح</span><input class="input" maxlength="300" value="${esc(item.text || "")}" data-menu-field="text" data-ci="${ci}" data-ii="${ii}" placeholder="مواد اولیه یا توضیح کوتاه"></label>
+          </div>
+          <div class="menu-item-tools">
+            <label class="uploadbtn sm"><input type="file" accept="image/png,image/jpeg,image/webp" data-menu-image="${ci}:${ii}" hidden>${item.image ? "تغییر عکس" : "عکس"}</label>
+            <button type="button" class="linkbtn" data-sact="remove-menu-item" data-index="${ci}" data-ii="${ii}" aria-label="حذف آیتم">حذف</button>
+          </div>
+        </div>`
+          )
+          .join("")}</div>
+        <button type="button" class="button outline sm" data-sact="add-menu-item" data-index="${ci}">افزودن آیتم به «${esc(group.name || "این دسته")}»</button>
+      </div>`
+        )
+        .join("")
+    : '<p class="note">هنوز دسته‌بندی‌ای ندارید؛ مثلاً «بار گرم»، «بار سرد» و «کیک و دسر» را اضافه کنید و برای هر دسته آیتم بگذارید.</p>';
+  return `<div class="menu-editor">${body}</div>
+    <button type="button" class="button outline" data-sact="add-menu-category">افزودن دسته‌بندی</button>`;
+}
+
+export function menuPanel() {
+  return `<section class="panel">
+        <h2>دسته‌بندی‌های منو</h2>
+        <p class="note">هر دسته (مثلاً بار گرم، بار سرد، دسر) آیتم‌های خودش را دارد؛ هر آیتم نام، قیمت، توضیح و عکس دارد. تعداد دسته‌ها و آیتم‌ها محدود نیست.</p>
+        ${menuEditor()}
       </section>`;
 }

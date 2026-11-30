@@ -40,10 +40,6 @@ function readUsers() {
   }
 }
 
-export function accounts() {
-  return readUsers();
-}
-
 export function currentUser() {
   try {
     const phone = localStorage.getItem(SESSION);
@@ -90,15 +86,6 @@ export function logoutAccount() {
   } catch (error) {
     /* بی‌اثر */
   }
-}
-
-export function updateAccount(patch) {
-  const user = currentUser();
-  if (!user) return null;
-  const users = readUsers();
-  users[user.phone] = { ...user, ...patch, phone: user.phone };
-  localStorage.setItem(USERS, JSON.stringify(users));
-  return users[user.phone];
 }
 
 export function maskNationalId(value) {

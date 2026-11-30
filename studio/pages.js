@@ -16,10 +16,10 @@ import {
   findTemplate
 } from "./state.js";
 import { TEMPLATE_CATEGORIES } from "../engine/catalog.js";
-import { BUSINESS_TYPES, DESIGN_STYLES, FONT_CHOICES } from "../engine/content.js";
+import { DESIGN_STYLES, FONT_CHOICES } from "../engine/content.js";
 import { esc, faNumber as fa } from "../engine/util.js";
 import * as API from "./api.js";
-import { accountView, productsPanel } from "./profile.js";
+import { accountView, productsPanel, productsEditor, menuEditor, menuPanel } from "./profile.js";
 
 export const STEPS = [
   { id: "template", title: "انتخاب قالب", hint: "قالب سایت خود را انتخاب کنید. سوال‌های مرحله‌های بعد بر اساس همین قالب ساخته می‌شوند." },
@@ -135,7 +135,6 @@ const TEMPLATE_FORMS = {
     shortLabel: "معرفی کوتاه برند",
     aboutLabel: "داستان برند",
     servicesLabel: "خدمات ویژه",
-    productsLabel: "پکیج‌ها و پیشنهادها",
     extraLabel: "رضایت مشتریان",
     note: "قالب پریمیوم برای برندهایی است که می‌خواهند حرفه‌ای و متمایز دیده شوند."
   },
@@ -306,7 +305,6 @@ const TEMPLATE_FORMS = {
     aboutLabel: "دربارهٔ ما",
     productsLabel: "فایل‌های ملکی",
     productsPlaceholder: "هر خط یک ملک: عنوان — متراژ و محله — قیمت",
-    servicesLabel: "خدمات املاک",
     extraLabel: "مشاوره و بازدید",
     note: "قالب املاک دربارهٔ فایل‌های ملکی، منطقه و خدمات مشاوره است."
   },
@@ -338,11 +336,8 @@ function stepDetails() {
   const tpl = findTemplate(S.templateId);
   if (!tpl) return "";
   const form = TEMPLATE_FORMS[tpl.id] || {};
-  const hasProducts =
-    !!form.productsLabel &&
-    (tpl.pages.includes("products") ||
-      tpl.layout.sections.includes("products") ||
-      tpl.layout.sections.includes("menu"));
+  const menuMode = tpl.layout.sections.includes("menu") || tpl.id === "restaurant-cafe";
+  const hasProducts = !!form.productsLabel && (tpl.pages.includes("products") || tpl.layout.sections.includes("products"));
   const rows = [];
   rows.push(field(form.nameLabel || "نام سایت", "brand.siteName", { required: true, max: 80, placeholder: form.namePlaceholder || "مثلاً کافهٔ باران" }));
   if (form.fieldLabel) rows.push(field(form.fieldLabel, "brand.field", { max: 120, placeholder: form.fieldPlaceholder || "" }));
@@ -360,14 +355,14 @@ function stepDetails() {
     );
   }
   if (hasProducts) {
-    rows.push(
-      field(form.productsLabel, "content.products", {
-        textarea: true,
-        rows: 4,
-        max: 4000,
-        placeholder: form.productsPlaceholder || "هر خط یک مورد: نام — توضیح کوتاه"
-      })
-    );
+    rows.push(`<div class="field"><span class="label">${esc(form.productsLabel || "محصولات")}</span>
+      <small class="note">برای هر محصول عکس، نام، قیمت، دسته‌بندی و توضیح بگذارید. تعداد محصول‌ها و عکس‌ها محدود نیست.</small>
+      <div class="inline-editor">${productsEditor()}</div></div>`);
+  }
+  if (menuMode) {
+    rows.push(`<div class="field"><span class="label">${esc(form.productsLabel || "منوی کافه / رستوران")}</span>
+      <small class="note">دسته‌بندی بسازید (مثل بار گرم، بار سرد، کیک و دسر) و آیتم‌های هر دسته را با نام، قیمت، توضیح و عکس اضافه کنید.</small>
+      <div class="inline-editor">${menuEditor()}</div></div>`);
   }
   rows.push(
     field(form.extraLabel || "نکته‌های تکمیلی", "content.extra", {
@@ -478,13 +473,28 @@ function uploadBox(slot, label, hint, multi) {
   </div>`;
 }
 
+function mediaLabels() {
+  const tpl = findTemplate(S.templateId) || {};
+  if (tpl.id === "restaurant-cafe") {
+    return { hero: "تصویر فضای کافه", products: "تصاویر غذا و نوشیدنی", services: "تصاویر فضا و خدمات", portfolio: "تصاویر گالری" };
+  }
+  if (tpl.category === "shop") {
+    return { hero: "تصویر اصلی فروشگاه", products: "تصاویر محصولات", services: "تصاویر خدمات فروشگاه", portfolio: "تصاویر گالری" };
+  }
+  if (tpl.id === "resume-website" || tpl.category === "portfolio") {
+    return { logo: "لوگو یا عکس پروفایل", hero: "تصویر صفحهٔ اصلی", products: "تصاویر نمونه‌کار", services: "تصاویر مهارت‌ها", portfolio: "تصاویر نمونه‌کارها" };
+  }
+  return { logo: "لوگو", hero: "تصویر اصلی صفحه", products: "تصاویر محصولات", services: "تصاویر خدمات", portfolio: "تصاویر نمونه‌کار" };
+}
+
 function stepMedia() {
+  const labels = mediaLabels();
   return `<div class="uploader">
-    ${uploadBox("logo", "لوگو", "PNG، JPG یا WebP — در هدر و فوتر")}
-    ${uploadBox("hero", "تصویر اصلی صفحه", "تصویر بزرگ هدر صفحهٔ اصلی")}
-    ${uploadBox("products", "تصاویر محصولات", "حداکثر ۶ تصویر", true)}
-    ${uploadBox("services", "تصاویر خدمات", "حداکثر ۶ تصویر", true)}
-    ${uploadBox("portfolio", "تصاویر نمونه‌کار", "حداکثر ۶ تصویر", true)}
+    ${uploadBox("logo", labels.logo, "PNG، JPG یا WebP — در هدر و فوتر")}
+    ${uploadBox("hero", labels.hero, "تصویر بزرگ هدر صفحهٔ اصلی")}
+    ${uploadBox("products", labels.products, "هر تعداد تصویر که بخواهید", true)}
+    ${uploadBox("services", labels.services, "هر تعداد تصویر که بخواهید", true)}
+    ${uploadBox("portfolio", labels.portfolio, "هر تعداد تصویر که بخواهید", true)}
   </div>`;
 }
 
@@ -503,9 +513,21 @@ function stepContact() {
 
 function stepReview() {
   const tpl = findTemplate(S.templateId) || {};
+  const products = Array.isArray(S.data.products) ? S.data.products : [];
+  const menuGroups = Array.isArray(S.data.menu) ? S.data.menu.filter((group) => group && group.name) : [];
+  const menuItems = menuGroups.reduce((total, group) => total + (Array.isArray(group.items) ? group.items.length : 0), 0);
+  const itemImages = products.filter((row) => row.image).length + menuGroups.reduce((total, group) => total + (group.items || []).filter((item) => item.image).length, 0);
   const rows = [
     ["قالب", 0, `${tpl.nameFa || "—"}`, tpl.description || ""],
-    ["اطلاعات اصلی", 1, S.data.brand.siteName || "—", S.data.brand.slogan || S.data.brand.shortDesc || ""],
+    ["اطلاعات اصلی", 1, S.data.brand.siteName || "—", S.data.brand.slogan || S.data.brand.shortDesc || ""]
+  ];
+  const menuTemplate = (tpl.layout?.sections || []).includes("menu");
+  if (menuTemplate && menuGroups.length) {
+    rows.push(["منو", 1, `${fa(menuGroups.length)} دسته · ${fa(menuItems)} آیتم`, menuGroups.map((group) => group.name).join("، ")]);
+  } else if (!menuTemplate && products.length) {
+    rows.push(["محصولات", 1, `${fa(products.length)} محصول`, products.map((row) => row.name).filter(Boolean).join("، ")]);
+  }
+  rows.push(
     [
       "ظاهر",
       2,
@@ -517,11 +539,11 @@ function stepReview() {
     [
       "تصاویر",
       4,
-      `${fa([S.previews.logo, S.previews.hero, ...(S.previews.products || []), ...(S.previews.services || []), ...(S.previews.portfolio || [])].filter(Boolean).length)} تصویر`,
+      `${fa([S.previews.logo, S.previews.hero, ...(S.previews.products || []), ...(S.previews.services || []), ...(S.previews.portfolio || [])].filter(Boolean).length + itemImages)} تصویر`,
       ""
     ],
     ["تماس", 5, S.data.content.phone || "بدون تلفن", S.data.content.email || S.data.content.instagram || "بدون راه تماس"]
-  ];
+  );
   return `${rows
     .map(
       (row) => `<div class="srow"><div><b>${esc(row[0])}</b><span>${esc(row[2])}</span>${row[3] ? `<small>${esc(row[3])}</small>` : ""}</div>
@@ -651,7 +673,7 @@ export function resultPage() {
       <p class="intro">فرم هفت‌مرحله‌ای را کامل کنید تا سایت شما ساخته شود.</p>
       <button class="button primary" data-page="build">شروع ساخت وب‌سایت من</button></div></div>`;
   }
-  const pages = (result.pages || []).map((page) => page.title || page.file).join(" · ");
+  const pageCount = (result.pages || []).length;
   return `<div class="screen result-screen">
     <div class="result-head">
       <div>
@@ -661,13 +683,13 @@ export function resultPage() {
         <div class="resultmeta">
           <span class="pill soft">نسخهٔ ${fa(result.version)}</span>
           <span class="pill soft">قالب ${esc(result.template?.nameFa || result.template?.name || "")}</span>
-          ${pages ? `<span class="pill soft">${esc(pages)}</span>` : ""}
-          
+          ${pageCount ? `<span class="pill soft">${fa(pageCount)} صفحه</span>` : ""}
         </div>
       </div>
       <div class="resultactions">
         <button type="button" class="button primary" data-sact="download-html">دانلود فایل HTML</button>
         <button type="button" class="button outline" data-sact="download-zip">دانلود ZIP کامل</button>
+        <p class="download-hint">برای نمایش سایت‌تان، فایل HTML را دانلود کنید و باز کنید؛ همهٔ صفحه‌ها و استایل‌ها داخل همین یک فایل است. اگر چند صفحهٔ جدا می‌خواهید، ZIP کامل را بگیرید.</p>
       </div>
     </div>
     <div class="preview-shell">
@@ -684,7 +706,6 @@ export function resultPage() {
         </div>
         <div class="preview-tools">
           <button type="button" class="linkbtn" data-sact="open-tab">باز کردن در تب جدید</button>
-          <button type="button" class="linkbtn" data-sact="download-zip">دانلود ZIP</button>
         </div>
       </div>
       <div class="preview-frame ${esc(S.device)}">
@@ -697,6 +718,7 @@ export function resultPage() {
         <p class="note">سایت آماده است. فایل HTML یا ZIP را دانلود کنید یا با ویرایشگر داخلی تغییرش دهید.</p>
         <div class="stack">
           <button class="button primary" data-page="editor">ویرایش سایت</button>
+          <button class="button outline" data-page="projects">پروژه‌های من</button>
           <button class="button outline" data-page="templates">تغییر قالب</button>
           <button class="button outline" data-page="build">بازگشت به فرم</button>
           <button class="button ghost" data-sact="new-site">شروع یک سایت جدید</button>
@@ -733,6 +755,7 @@ export function editorPage() {
   const list = sections();
   const available = ALL_SECTIONS.filter((item) => !list.includes(item[0]));
   const used = new Set(S.data.pages);
+  const menuMode = (findTemplate(S.templateId)?.layout?.sections || []).includes("menu");
   return `<div class="screen studio-screen">
     <div class="studio-head">
       <span class="eyebrow">ویرایش سایت بدون هوش مصنوعی</span>
@@ -774,7 +797,7 @@ export function editorPage() {
           ${field("محصولات", "content.products", { textarea: true, rows: 3, max: 4000 })}
           ${field("اطلاعات تکمیلی", "content.extra", { textarea: true, rows: 2, max: 3000 })}
         </section>
-        ${productsPanel()}
+        ${menuMode ? menuPanel() : productsPanel()}
         <section class="panel">
           <h2>لینک‌ها و تماس</h2>
           <div class="grid2">
@@ -793,9 +816,9 @@ export function editorPage() {
           <div class="uploader">
             ${uploadBox("logo", "لوگو", "در هدر و فوتر")}
             ${uploadBox("hero", "تصویر اصلی", "هدر صفحهٔ اصلی")}
-            ${uploadBox("products", "محصولات", "حداکثر ۶ تصویر", true)}
-            ${uploadBox("services", "خدمات", "حداکثر ۶ تصویر", true)}
-            ${uploadBox("portfolio", "نمونه‌کار", "حداکثر ۶ تصویر", true)}
+            ${uploadBox("products", "محصولات", "هر تعداد تصویر", true)}
+            ${uploadBox("services", "خدمات", "هر تعداد تصویر", true)}
+            ${uploadBox("portfolio", "نمونه‌کار", "هر تعداد تصویر", true)}
           </div>
         </section>
         <section class="panel">
@@ -890,7 +913,8 @@ export function projectsPage(localRows, apiRows) {
     </div>
     ${
       rows.length
-        ? `<div class="projects-grid">${rows
+        ? `<p class="note projects-note">هر سایت ساخته‌شده اینجا می‌ماند: ویرایشش کنید، فایل HTML یا ZIP را دانلود کنید یا با «ساخت سایت جدید» یک پروژهٔ تازه بسازید. برای دیدن سایت، فایل HTML را دانلود کنید و در مرورگر باز کنید.</p>
+        <div class="projects-grid">${rows
             .map(
               (row) => `<article class="project-card">
             <div class="project-top"><b>${esc(mode ? row.projectName : row.name)}</b><span class="pill soft">${esc(
@@ -898,8 +922,11 @@ export function projectsPage(localRows, apiRows) {
               )}</span></div>
             <small class="note">${mode ? "آخرین تغییر: " + esc(new Date(row.updatedAt).toLocaleString("fa-IR")) : esc(new Date(row.at).toLocaleString("fa-IR"))}</small>
             ${mode && row.latestVersion ? `<span class="pill">نسخهٔ ${fa(row.latestVersion)}</span>` : ""}
+            ${row.description ? `<p class="note">${esc(row.description)}</p>` : ""}
             <div class="tpl-actions">
-              <button class="button outline sm" data-sact="open-project" data-value="${row.id}">${mode ? "باز کردن" : "باز کردن و ویرایش"}</button>
+              <button class="button primary sm" data-sact="open-project" data-value="${row.id}">ویرایش سایت</button>
+              <button class="button outline sm" data-sact="download-project-html" data-value="${row.id}">دانلود HTML</button>
+              <button class="button outline sm" data-sact="download-project-zip" data-value="${row.id}">دانلود ZIP</button>
               <button class="linkbtn" data-sact="delete-project" data-value="${row.id}">حذف</button>
             </div>
           </article>`

@@ -17,7 +17,8 @@ export async function buildSiteZip(site, project, JSZipImpl, branding) {
 
 export async function buildSiteZipBlob(site, project, JSZipImpl, branding = {}) {
   const zip = await buildSiteZip(site, project, JSZipImpl, branding);
-  const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+  /* بدون فشرده‌سازی: تصاویر و متن‌ها از قبل فشرده‌اند و ساخت فایل در مرورگر آنی انجام می‌شود */
+  const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
   return blob;
 }
 

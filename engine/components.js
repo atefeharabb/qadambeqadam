@@ -1,6 +1,6 @@
 /* اجزای HTML قالب‌ها — همهٔ متن‌ها escape می‌شوند و لینک‌ها فیلتر می‌شوند. */
 
-import { esc, paragraphs, lines, safeUrl, telHref, waHref, faNumber } from "./util.js";
+import { esc, paragraphs, safeUrl, telHref, waHref, faNumber } from "./util.js";
 
 const ICON_FALLBACK = "◆";
 
@@ -240,7 +240,7 @@ function serviceCard(ctx, item, index) {
 }
 
 function productCard(ctx, item, index, { filterable = false } = {}) {
-  const asset = ctx.assets.get(`product-${index + 1}`) || ctx.assets.get("hero");
+  const asset = item.image ? { url: item.image } : ctx.assets.get(`product-${index + 1}`) || ctx.assets.get("hero");
   const cart = ctx.hasFeature("cart") || ctx.hasFeature("buy-button");
   return `<article class="card product-card" data-filter-item data-text="${esc(item.name)} ${esc(item.text)}"${
     filterable ? ` data-category="${esc(item.tag || "عمومی")}"` : ""
@@ -332,11 +332,6 @@ function renderProducts(ctx) {
     <div class="grid grid-3" data-filter-list>${items
       .map((item, i) => productCard(ctx, item, i, { filterable }))
       .join("")}</div>
-    <p class="demo-note">${
-      ctx.hasFeature("cart")
-        ? "سبد خرید این نسخه نمایشی است؛ برای پرداخت واقعی به درگاه پرداخت نیاز دارید."
-        : "برای فروش آنلاین، اتصال درگاه پرداخت و سیستم سفارش لازم است."
-    }</p>
     ${ctx.pages.includes("products") ? `<a class="btn btn-primary" href="${esc(ctx.href("products"))}">همهٔ محصولات</a>` : ""}
   </div></section>`;
 }
@@ -354,17 +349,26 @@ function renderCategories(ctx) {
       .join("")}</div></div></section>`;
 }
 
+function menuItem(item) {
+  return `<li>${item.image ? `<img class="menu-thumb" src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy">` : ""}
+    <div><b>${esc(item.name)}</b><span>${esc(item.desc || item.text || "")}</span></div>
+    <span class="dots" aria-hidden="true"></span><b class="menu-price">${esc(item.price || "—")}</b></li>`;
+}
+
 function renderMenu(ctx) {
   const menu = ctx.copy.menu || ctx.copy.products;
+  const groups = Array.isArray(menu.groups) ? menu.groups : [];
+  const body = groups.length
+    ? `<div class="menu-groups">${groups
+        .map(
+          (group) => `<div class="menu-group"><h3 class="menu-group-title">${esc(group.name)}</h3>
+          <ul class="menu-list">${group.items.map(menuItem).join("")}</ul></div>`
+        )
+        .join("")}</div>`
+    : `<ul class="menu-list">${(menu.items || []).map(menuItem).join("")}</ul>`;
   return `<section class="sec" id="menu"><div class="wrap menu-wrap">
     ${sectionHead(ctx, menu.title, menu.intro)}
-    <ul class="menu-list">${menu.items
-      .map(
-        (item) => `<li><div><b>${esc(item.name)}</b><span>${esc(item.desc || item.text || "")}</span></div>
-          <span class="dots" aria-hidden="true"></span><b class="menu-price">${esc(item.price || "—")}</b></li>`
-      )
-      .join("")}</ul>
-    <p class="demo-note">قیمت‌ها و آیتم‌ها را در ویرایشگر سایت جایگزین کنید. منوی رستوران در نسخهٔ استاتیک نمایشی است.</p>
+    ${body}
   </div></section>`;
 }
 

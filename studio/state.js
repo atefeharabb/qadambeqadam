@@ -58,8 +58,37 @@ function blankData() {
     },
     images: { logo: "", hero: "", products: [], services: [], portfolio: [] },
     products: [],
+    menu: [],
     sections: null
   };
+}
+
+/* منوی شروع برای قالب رستوران و کافه؛ کاربر دسته‌ها و آیتم‌ها را آزادانه تغییر می‌دهد */
+function starterMenu() {
+  return [
+    {
+      name: "بار گرم",
+      items: [
+        { name: "اسپرسو", text: "قهوهٔ فشرده با کرمای غلیظ", price: "۹۵٬۰۰۰ تومان", image: "" },
+        { name: "لاته", text: "اسپرسو با شیر بخارپز", price: "۱۲۰٬۰۰۰ تومان", image: "" },
+        { name: "چای ماسالا", text: "چای شیر و ادویهٔ هندی", price: "۸۵٬۰۰۰ تومان", image: "" }
+      ]
+    },
+    {
+      name: "بار سرد",
+      items: [
+        { name: "آیس لاته", text: "لاته با یخ و شیر سرد", price: "۱۳۵٬۰۰۰ تومان", image: "" },
+        { name: "لیموناد", text: "لیموی تازه با نعناع", price: "۹۰٬۰۰۰ تومان", image: "" }
+      ]
+    },
+    {
+      name: "کیک و دسر",
+      items: [
+        { name: "چیزکیک", text: "چیزکیک نیویورکی با سس توت", price: "۱۵۰٬۰۰۰ تومان", image: "" },
+        { name: "براونی", text: "براونی شکلاتی گردویی", price: "۱۱۰٬۰۰۰ تومان", image: "" }
+      ]
+    }
+  ];
 }
 
 export const S = {
@@ -68,6 +97,7 @@ export const S = {
   templateId: "corporate-modern",
   result: null,
   projectId: "",
+  localProjectId: "",
   device: "desktop",
   error: "",
   lastSaved: 0,
@@ -82,6 +112,7 @@ export function blankForm() {
   S.templateId = "corporate-modern";
   S.result = null;
   S.projectId = "";
+  S.localProjectId = "";
   S.previews = { logo: "", hero: "", products: [], services: [], portfolio: [] };
   S.uploadIds = { logo: "", hero: "", products: [], services: [], portfolio: [] };
   saveState();
@@ -101,9 +132,21 @@ export function loadState() {
     S.data.design = Object.assign(blankData().design, saved.data?.design || {});
     S.data.content = Object.assign(blankData().content, saved.data?.content || {});
     S.data.images = Object.assign(blankData().images, saved.data?.images || {});
-    S.previews = Object.assign({ logo: "", hero: "", products: [], services: [], portfolio: [] }, saved.previews || {});
+    S.data.products = Array.isArray(S.data.products) ? S.data.products : [];
+    S.data.menu = Array.isArray(S.data.menu) ? S.data.menu : [];
+    S.localProjectId = typeof saved.localProjectId === "string" ? saved.localProjectId : "";
+    /* تصاویر از دادهٔ خود پروژه بازیابی می‌شوند تا یک نسخه در حافظه ذخیره شود */
+    const images = S.data.images || {};
+    S.previews = {
+      logo: images.logo || "",
+      hero: images.hero || "",
+      products: Array.isArray(images.products) ? images.products : [],
+      services: Array.isArray(images.services) ? images.services : [],
+      portfolio: Array.isArray(images.portfolio) ? images.portfolio : []
+    };
     S.uploadIds = Object.assign({ logo: "", hero: "", products: [], services: [], portfolio: [] }, saved.uploadIds || {});
     S.result = saved.result || null;
+    if (S.result) S.result.needsLoad = !S.result.preview;
     S.device = ["desktop", "tablet", "mobile"].includes(saved.device) ? saved.device : "desktop";
   } catch (error) {
     /* فرم خالی */
@@ -122,9 +165,18 @@ export function saveState(immediate = false) {
           data: S.data,
           templateId: S.templateId,
           projectId: S.projectId,
-          previews: S.previews,
+          localProjectId: S.localProjectId,
           uploadIds: S.uploadIds,
-          result: S.result ? { version: S.result.version, preview: S.result.preview, warnings: S.result.warnings, template: S.result.template, pages: S.result.pages, projectId: S.result.projectId } : null,
+          result: S.result
+            ? {
+                version: S.result.version,
+                warnings: S.result.warnings,
+                template: S.result.template,
+                pages: S.result.pages,
+                projectId: S.result.projectId,
+                needsLoad: !S.result.preview
+              }
+            : null,
           device: S.device
         })
       );
@@ -199,6 +251,10 @@ export function applyTemplate(templateId) {
     S.data.design.text = palette.text || S.data.design.text;
   }
   if (tpl.styles && tpl.styles[0]) S.data.design.style = tpl.styles[0];
+  /* قالب‌های منو با چند دستهٔ آماده شروع می‌شوند تا ساختار منو در همان مرحله دیده شود */
+  if ((tpl.layout.sections || []).includes("menu") && !(Array.isArray(S.data.menu) && S.data.menu.length)) {
+    S.data.menu = starterMenu();
+  }
   saveState(true);
 }
 
@@ -213,8 +269,6 @@ export function localImages() {
 }
 
 export function engineProject(overrides = {}) {
-  const productImages = (Array.isArray(S.data.products) ? S.data.products : []).map((row) => row && row.image).filter(Boolean);
-  if (productImages.length) S.data.images.products = productImages;
   return {
     projectName: S.data.brand.siteName || "سایت من",
     businessType: S.data.businessType,
@@ -228,6 +282,8 @@ export function engineProject(overrides = {}) {
       features: S.data.features,
       sections: overrides.sections || sections(),
       content: S.data.content,
+      products: Array.isArray(S.data.products) ? S.data.products : [],
+      menu: Array.isArray(S.data.menu) ? S.data.menu : [],
       images: localImages()
     }
   };
@@ -250,6 +306,8 @@ export function apiPayload() {
     pages: { selected: S.data.pages, custom: (S.data.customPages || []).map((title) => ({ title })) },
     features: S.data.features,
     content: { ...S.data.content, sections: sections() },
+    products: Array.isArray(S.data.products) ? S.data.products : [],
+    menu: Array.isArray(S.data.menu) ? S.data.menu : [],
     images: S.data.images
   };
 }
@@ -338,25 +396,6 @@ export async function generateWebsite() {
   }
 }
 
-export async function regenerate() {
-  if (!API.apiMode()) return generateWebsite();
-  await ensureProject();
-  const response = await API.apiJson(`/api/projects/${S.projectId}/regenerate`, {
-    method: "POST",
-    body: { templateId: S.templateId }
-  });
-  S.result = {
-    version: response.version,
-    preview: response.preview,
-    pages: response.pages,
-    warnings: response.warnings || [],
-    template: response.template,
-    projectId: S.projectId
-  };
-  saveState(true);
-  return S.result;
-}
-
 export async function ensureProject() {
   if (!API.apiMode()) return "";
   return saveProject();
@@ -369,13 +408,14 @@ export async function compressImage(file) {
   if (file.type === "image/svg+xml") throw new Error("برای آپلود، از PNG، JPG یا WebP استفاده کنید.");
   if (!/^image\//.test(file.type)) throw new Error("فقط فایل تصویری مجاز است.");
   const bitmap = await createImageBitmap(file);
-  const max = 1200;
+  /* تصاویر به اندازهٔ کافی کوچک نگه داشته می‌شوند تا تعداد بالای تصویر هم در مرورگر جا شود */
+  const max = 1000;
   const ratio = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
   canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
   canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  let dataUrl = canvas.toDataURL("image/webp", 0.84);
+  let dataUrl = canvas.toDataURL("image/webp", 0.8);
   if (dataUrl.indexOf("data:image/webp") !== 0) dataUrl = canvas.toDataURL("image/jpeg", 0.85);
   return dataUrl;
 }
@@ -401,7 +441,6 @@ export async function addImage(slot, file, index) {
   if (listSlots.includes(slot)) {
     const list = (S.previews[slot] || []).slice();
     const ids = (S.uploadIds[slot] || []).slice();
-    if (list.length >= 6) throw new Error("حداکثر ۶ تصویر برای این بخش مجاز است.");
     const position = Number.isInteger(index) && index >= 0 ? Math.min(index, list.length) : list.length;
     list.splice(position, 0, dataUrl);
     ids.splice(position, 0, "");
@@ -509,11 +548,14 @@ export function localHistory() {
 }
 
 function saveHistory(version, templateInfo) {
-  const rows = localHistory().filter((row) => row.name !== (S.data.brand.siteName || "سایت من") || row.templateId !== S.templateId);
+  if (!S.localProjectId) S.localProjectId = `local-${Date.now()}`;
+  const rows = localHistory().filter((row) => row.id !== S.localProjectId);
   rows.unshift({
-    id: `local-${Date.now()}`,
+    id: S.localProjectId,
     owner: (currentUser() || {}).phone || "",
     name: S.data.brand.siteName || "سایت من",
+    description: S.data.brand.shortDesc || "",
+    businessType: S.data.businessType,
     templateId: S.templateId,
     templateName: templateInfo?.nameFa || templateInfo?.name || "",
     version,
@@ -521,10 +563,10 @@ function saveHistory(version, templateInfo) {
     data: S.data
   });
   try {
-    localStorage.setItem(HISTORY, JSON.stringify(rows.slice(0, 12)));
+    localStorage.setItem(HISTORY, JSON.stringify(rows.slice(0, 30)));
   } catch (error) {
     try {
-      localStorage.setItem(HISTORY, JSON.stringify(rows.slice(0, 3)));
+      localStorage.setItem(HISTORY, JSON.stringify(rows.slice(0, 5)));
     } catch (second) {
       /* بدون تاریخچه هم می‌شود */
     }
@@ -535,10 +577,21 @@ export function openLocalProject(id) {
   const row = localHistory().find((item) => item.id === id);
   if (!row) return false;
   S.data = Object.assign(blankData(), row.data);
+  S.data.products = Array.isArray(S.data.products) ? S.data.products : [];
+  S.data.menu = Array.isArray(S.data.menu) ? S.data.menu : [];
   S.templateId = findTemplate(row.templateId) ? row.templateId : S.templateId;
   S.projectId = "";
+  S.localProjectId = row.id;
   S.result = null;
-  S.previews = { logo: "", hero: "", products: [], services: [], portfolio: [] };
+  /* تصاویر ذخیره‌شدهٔ همین پروژه دوباره به فرم برمی‌گردند */
+  const savedImages = S.data.images || {};
+  S.previews = {
+    logo: savedImages.logo || "",
+    hero: savedImages.hero || "",
+    products: Array.isArray(savedImages.products) ? savedImages.products : [],
+    services: Array.isArray(savedImages.services) ? savedImages.services : [],
+    portfolio: Array.isArray(savedImages.portfolio) ? savedImages.portfolio : []
+  };
   S.uploadIds = { logo: "", hero: "", products: [], services: [], portfolio: [] };
   saveState(true);
   return true;
@@ -576,44 +629,95 @@ export async function openApiProject(id) {
 
 /* ---------- دانلود ---------- */
 
-export function downloadBlob(name, blob) {
+/* ذخیرهٔ فایل: اول پنجرهٔ «ذخیرهٔ فایل» مرورگر، بعد روش لینک دانلود (برای موبایل و مرورگرهای قدیمی) */
+export async function downloadBlob(name, blob) {
+  if (window.isSecureContext && typeof window.showSaveFilePicker === "function") {
+    try {
+      const handle = await window.showSaveFilePicker({ suggestedName: name });
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      return true;
+    } catch (error) {
+      if (error && error.name === "AbortError") return false;
+      /* اگر مرورگر اجازه نداد، از روش لینک دانلود استفاده می‌کنیم */
+    }
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
+  link.rel = "noopener";
+  link.style.display = "none";
   document.body.appendChild(link);
   link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 6000);
+  setTimeout(() => {
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, 30000);
+  return true;
 }
 
-function fileBase() {
-  return String(S.data.brand.siteName || "website").replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 40) || "website";
+function fileBase(name) {
+  return String(name || S.data.brand.siteName || "website").replace(/[\\/:*?"<>|\s]+/g, "-").slice(0, 40) || "website";
 }
 
 export async function downloadHtml() {
   if (API.apiMode() && S.result && S.result.projectId) {
     const response = await API.apiResponse(`/api/projects/${S.result.projectId}/download/html`);
     if (!response.ok) throw new Error("دانلود HTML انجام نشد.");
-    downloadBlob("index.html", await response.blob());
+    await downloadBlob("index.html", await response.blob());
     return;
   }
   const site = localBuild();
-  downloadBlob("index.html", new Blob([site.singleHtml], { type: "text/html;charset=utf-8" }));
+  await downloadBlob("index.html", new Blob([site.singleHtml], { type: "text/html;charset=utf-8" }));
 }
 
 export async function downloadZip() {
   if (API.apiMode() && S.result && S.result.projectId) {
     const response = await API.apiResponse(`/api/projects/${S.result.projectId}/download/zip`);
     if (!response.ok) throw new Error("دانلود ZIP انجام نشد.");
-    downloadBlob(`${fileBase()}.zip`, await response.blob());
+    await downloadBlob(`${fileBase()}.zip`, await response.blob());
     return;
   }
   if (!window.JSZip) throw new Error("کتابخانهٔ ZIP بارگذاری نشده است؛ صفحه را دوباره باز کنید.");
   const project = engineProject();
   const site = buildSite(project, { branding: branding() });
   const blob = await buildSiteZipBlob(site, project, window.JSZip, branding());
-  downloadBlob(`${fileBase()}.zip`, blob);
+  await downloadBlob(`${fileBase()}.zip`, blob);
+}
+
+/* دانلود مستقیم از «پروژه‌های من» بدون باز کردن پروژه در فرم */
+export async function downloadProjectHtml(id) {
+  if (API.apiMode()) {
+    const response = await API.apiResponse(`/api/projects/${id}/download/html`);
+    if (!response.ok) throw new Error("دانلود HTML انجام نشد.");
+    await downloadBlob("index.html", await response.blob());
+    return;
+  }
+  const row = localHistory().find((item) => item.id === id);
+  if (!row) throw new Error("پروژه پیدا نشد.");
+  const site = buildSite(
+    { projectName: row.name, businessType: row.businessType || "corporate", templateId: row.templateId, data: row.data },
+    { branding: branding() }
+  );
+  await downloadBlob("index.html", new Blob([site.singleHtml], { type: "text/html;charset=utf-8" }));
+}
+
+export async function downloadProjectZip(id) {
+  if (API.apiMode()) {
+    const response = await API.apiResponse(`/api/projects/${id}/download/zip`);
+    if (!response.ok) throw new Error("دانلود ZIP انجام نشد.");
+    await downloadBlob(`${fileBase()}.zip`, await response.blob());
+    return;
+  }
+  const row = localHistory().find((item) => item.id === id);
+  if (!row) throw new Error("پروژه پیدا نشد.");
+  if (!window.JSZip) throw new Error("کتابخانهٔ ZIP بارگذاری نشده است؛ صفحه را دوباره باز کنید.");
+  const project = { projectName: row.name, businessType: row.businessType || "corporate", templateId: row.templateId, data: row.data };
+  const site = buildSite(project, { branding: branding() });
+  const blob = await buildSiteZipBlob(site, project, window.JSZip, branding());
+  await downloadBlob(`${fileBase(row.name)}.zip`, blob);
 }
 
 export async function openPreviewTab() {
@@ -688,21 +792,9 @@ export function featureLabel(id) {
 
 export { PAGE_LIBRARY, FEATURE_LIBRARY, TEMPLATES, findTemplate };
 
-let lastPreviewUrl = "";
-export function previewUrl(html) {
-  if (lastPreviewUrl) URL.revokeObjectURL(lastPreviewUrl);
-  lastPreviewUrl = URL.createObjectURL(new Blob([html || ""], { type: "text/html;charset=utf-8" }));
-  return lastPreviewUrl;
-}
-
 export function userHistory() {
   const user = currentUser();
   const rows = localHistory();
   if (!user) return rows;
   return rows.filter((row) => !row.owner || row.owner === user.phone);
-}
-
-export function products() {
-  if (!Array.isArray(S.data.products)) S.data.products = [];
-  return S.data.products;
 }

@@ -24,14 +24,6 @@ export function apiBase() {
   return String(override || CFG.apiBase || "").trim().replace(/\/+$/, "");
 }
 
-export function setApiBase(value) {
-  try {
-    localStorage.setItem(API_OVERRIDE, String(value || "").trim().replace(/\/+$/, ""));
-  } catch (error) {
-    /* بدون ذخیره هم کار می‌کند */
-  }
-}
-
 export function apiMode() {
   return Boolean(apiBase());
 }
@@ -141,17 +133,6 @@ export async function ensureSession() {
   const data = await apiJson("/api/auth/guest", { method: "POST", body: { name: "کاربر مهمان" }, token: "" });
   setAuth(data.token, data.user);
   return data.user;
-}
-
-export async function refreshMe() {
-  if (!apiMode() || !getAuth().token) return null;
-  try {
-    const data = await apiJson("/api/auth/me");
-    if (data && data.user) setAuth(getAuth().token, data.user);
-    return data;
-  } catch (error) {
-    return null;
-  }
 }
 
 export function friendly(error) {
