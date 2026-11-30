@@ -54,6 +54,40 @@ function colorField(label, key) {
     <code data-color-code="${key}">${esc(value)}</code></span></label>`;
 }
 
+function templateQuestions() {
+  const tpl = findTemplate(S.templateId);
+  if (!tpl) return "";
+  const data = S.data;
+  const biz = (BUSINESS_TYPES.find((item) => item.id === data.businessType) || {}).label || "سایت";
+  const titleField = tpl.titleField || "brand.siteName";
+  const subtitleField = tpl.subtitleField || "brand.shortDesc";
+  const countLabel = tpl.countLabel || "ارذه کوتاه برند";
+  const countPlaceholder = tpl.countPlaceholder || "در دو جمله بگویید چ کاری انجام می‌دهید و چه فایده‌ای دارید.)";
+  const audienceField = tpl.audienceField || "brand.audience";
+  const audiencePlaceholder = tpl.audiencePlaceholder || "ساکنان محله، دانشجویان";
+  const goalField = tpl.goalField || "brand.goal";
+  const goalPlaceholder = tpl.goalPlaceholder || "گرفتن سفارش، رزور نوبت، معرفی نمونه‌کار";
+  const addressField = tpl.addressField || "brand.address";
+  const addressPlaceholder = tpl.addressPlaceholder || "تهرن، خیابان…";
+  return `<div class="template-case"><b>قالب به‌همین دلیل سئو می‌شود:</b> هر سایت باید متفاوت باشد.
+    <span class="tpl-tag">${esc(tpl.nameFa)}</span></div>
+  <div class="template-questions">
+    <p class="note">اکنون سایت شما ${esc(tpl.titleField || "برند")} می‌باشد. متنی که پایین می‌نویسید در همهٔ صفحات سایت قرار می‌گیرد و جای‌ن می‌ماند.</p>
+    ${field(tpl.titleField || "نام سایت", titleField, { required: true, max: 80, placeholder: tpl.titlePlaceholder || "کافهٔ باران" })}
+    ${field("نوع کسب‌وکار", "brand.brandName", { max: 80, placeholder: tpl.brandNamePlaceholder || "ا یک کافه محلی با منوی تازه و فضای آرام برای کار و مطالعه…" })}
+    ${field("شرکت / کسب‌وکار", "brand.brandName", { max: 80, placeholder: tpl.brandNamePlaceholder || "ا کافهٔ باران" })}
+    ${field("توضیح کوتاه", "brand.shortDesc", { textarea: true, rows: 3, max: 400, placeholder: countPlaceholder })}
+    <div class="grid2">
+      ${field("حوزهٔ فعالیت", "brand.field", { max: 120, placeholder: "کافه و رستوران" })}
+      ${field("مخاطبان هدف", audienceField, { max: 200, placeholder: audiencePlaceholder })}
+    </div>
+    ${field("هدف اصلی سایت", goalField, { max: 200, placeholder: goalPlaceholder })}
+    ${field("آدرس / نشانی", addressField, { max: 300, placeholder: addressPlaceholder })}
+    ${field("توضیحات تکمیلی", "content.extra", { textarea: true, rows: 3, max: 3000, placeholder: "هر نکتهٔ دیگری که باید در سایت بیاید…" })}
+  </div>
+  <div class="demo-note">
+    <p>اینجا نشانی و توضیحات デモ هستند که در مرحلهٔ بعد حذف می‌شوند.</p>
+  </div>`;}
 /* ---------------- مراحل ویزارد ---------------- */
 
 function stepSubject() {
