@@ -5,6 +5,7 @@
 .ai-band .thanks{display:inline-block;margin-top:20px;font-size:.78rem;color:var(--muted);text-decoration:none;border-bottom:1px dashed var(--line)}
 .ai-screen{max-width:960px;margin:auto}
 .ai-head h1{margin:.35rem 0 .5rem}
+.serverline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px;min-height:26px}
 .wizard-progress{margin:18px 0 16px}
 .wbar{height:8px;border-radius:999px;background:#e7eaf6;overflow:hidden}
 .wbar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--p),#8f86ff);transition:width .3s ease}

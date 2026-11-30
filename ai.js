@@ -254,24 +254,24 @@ async function checkHealth() {
 }
 
 function paintServer() {
-  var box = document.querySelector("[data-server]");
-  if (!box) return;
+  var boxes = document.querySelectorAll("[data-server]");
+  if (!boxes.length) return;
+  var html;
   var state = s.server.state;
   if (state === "checking") {
-    box.innerHTML = '<span class="pill soft">در حال بررسی اتصال…</span>';
-    return;
-  }
-  if (state === "ok") {
-    box.innerHTML =
+    html = '<span class="pill soft">در حال بررسی اتصال…</span>';
+  } else if (state === "ok") {
+    html =
       '<span class="pill mint">✓ سرور متصل است</span>' +
       (s.server.configured
         ? '<span class="pill soft">مدل: ' + esc(s.server.model || "—") + "</span>"
         : '<span class="pill" style="background:#fff2d6;color:#8a5a00">کلید AI روی سرور تنظیم نشده</span>');
-    return;
+  } else {
+    html =
+      '<span class="pill" style="background:#ffe7ee;color:#a32b52">اتصال برقرار نشد</span>' +
+      '<button class="linkbtn" type="button" data-ai="retry-health">تلاش دوباره</button>';
   }
-  box.innerHTML =
-    '<span class="pill" style="background:#ffe7ee;color:#a32b52">اتصال برقرار نشد</span>' +
-    '<button class="linkbtn" type="button" data-ai="retry-health">تلاش دوباره</button>';
+  for (var i = 0; i < boxes.length; i += 1) boxes[i].innerHTML = html;
 }
 
 /* ---------------- داده‌های فرم ---------------- */
@@ -680,6 +680,7 @@ function renderWizard() {
     '<div class="screen ai-screen">' +
     '<div class="ai-head"><span class="eyebrow">✦ ساخت سایت با هوش مصنوعی</span>' +
     "<h1>" + esc(step.title) + "</h1><p class=\"intro\">" + esc(step.hint) + "</p></div>" +
+    '<div class="serverline" data-server><span class="pill soft">در حال بررسی اتصال…</span></div>' +
     '<div class="wizard-progress" role="progressbar" aria-valuemin="1" aria-valuemax="8" aria-valuenow="' + (s.step + 1) + '" aria-label="پیشرفت فرم">' +
     '<div class="wbar"><i style="width:' + percent + '%"></i></div><div class="wdots">' + dots + "</div>" +
     '<small class="note">مرحلهٔ ' + fa(s.step + 1) + " از " + fa(steps.length) + " · " + fa(percent) + "٪</small></div>" +
@@ -694,7 +695,10 @@ function renderWizard() {
     (s.error ? '<div class="alert" role="alert"><b>خطا</b><span>' + esc(s.error) + "</span></div>" : "") +
     "</div>";
 
-  if (s.step === steps.length - 1) checkHealth();
+  paintServer();
+  if (s.server.state === "unknown" || s.server.state === "error" || s.step === steps.length - 1) {
+    checkHealth();
+  }
 }
 
 /* ---------------- تولید ---------------- */
