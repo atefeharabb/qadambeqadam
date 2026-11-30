@@ -85,8 +85,7 @@ function templateQuestions() {
     ${field("آدرس / نشانی", addressField, { max: 300, placeholder: addressPlaceholder })}
     ${field("توضیحات تکمیلی", "content.extra", { textarea: true, rows: 3, max: 3000, placeholder: "هر نکتهٔ دیگری که باید در سایت بیاید…" })}
   </div>
-  <div class="demo-note">
-    <p>اینجا نشانی و توضیحات デモ هستند که در مرحلهٔ بعد حذف می‌شوند.</p>
+  ${field("توضیحات تکمیلی","content.extra",{textarea:true,rows:3,max:3000,placeholder:copy.extraPlaceholder || "توضیحات دیگری که باید در سایت بیاید…"})}
   </div>`;}
 /* ---------------- مراحل ویزارد ---------------- */
 
@@ -339,10 +338,10 @@ function templateCard(item, options = {}) {
   const active = S.templateId === item.id;
   const recommended = options.recommended;
   return `<article class="tpl-card${active ? " active" : ""}">
-    <div class="tpl-thumb-wrap"><iframe class="tpl-thumb" data-thumb="${item.id}" title="پیش‌نمایش ${esc(item.nameFa)}" sandbox="" loading="lazy"></iframe>
+    <div class="tpl-thumb-wrap"><iframe class="tpl-thumb" data-thumb="${item.id}" title="پیش‌نمایش ${esc(item.nameFa)}" sandbox="allow-scripts allow-forms allow-popups" loading="lazy" src="${esc(previewUrl(templatePreview(item.id)))}"></iframe>
       ${recommended ? `<span class="tpl-score">${fa(item.score)} امتیاز</span>` : ""}
       <button type="button" class="tpl-zoom" data-sact="preview-template" data-value="${item.id}">مشاهدهٔ پیش‌نمایش</button>
-    </div>
+    </div>`;
     <div class="tpl-meta">
       <div class="tpl-titlerow"><b>${esc(item.nameFa)}</b><span class="pill soft">${esc(TEMPLATE_CATEGORIES[item.category] || item.category)}</span></div>
       <small class="tpl-en" dir="ltr">${esc(item.name)}</small>

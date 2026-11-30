@@ -550,7 +550,6 @@ function detailProduct(ctx) {
       <ul class="ticks"><li>ارسال و شرایط را در ویرایشگر بنویسید</li><li>پاسخ به سوال‌ها پیش از خرید</li><li>امکان هماهنگی تلفنی</li></ul>
       <div class="hero-cta"><button class="btn btn-primary lg" type="button" data-add-cart data-name="${esc(item.name)}">افزودن به سبد</button>
       <a class="btn btn-ghost" href="${esc(ctx.href("products"))}">بازگشت به محصولات</a></div>
-      <p class="demo-note">${esc(item.text ? "خرید واقعی به درگاه پرداخت و سیستم سفارش نیاز دارد." : "")}</p>
     </div></div></section>`;
 }
 
@@ -559,12 +558,9 @@ function articlePage(ctx) {
   return `<section class="sec"><div class="wrap article">
     <span class="tag">${esc(post.tag || "یادداشت")}</span>
     <h1>${esc(post.title)}</h1>
-    <p class="muted">این متن نمونه است؛ محتوای واقعی را در ویرایشگر سایت بنویسید.</p>
     ${paragraphs(post.text + "\n\n" + (ctx.content.about || ""), 6)}
-    <blockquote class="pull">«متن کامل مقاله را در ویرایشگر جایگزین کنید.»</blockquote>
     <a class="btn btn-ghost" href="${esc(ctx.href("blog"))}">بازگشت به وبلاگ</a>
   </div></section>`;
-}
 
 function customPage(ctx) {
   const page = ctx.customPage || { title: "صفحه اختصاصی" };
