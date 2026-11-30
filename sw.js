@@ -1,5 +1,15 @@
-const CACHE = "qadam-v3";
-const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg"];
+const CACHE = "qadam-v5";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./ai.css",
+  "./config.js",
+  "./app.js",
+  "./ai.js",
+  "./manifest.json",
+  "./icon.svg"
+];
 
 self.addEventListener("install", event => {
   event.waitUntil(
@@ -20,8 +30,11 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
+
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // درخواست‌های API هرگز کش نمی‌شوند
+  if (url.pathname.indexOf("/api/") === 0) return;
 
   event.respondWith(
     caches.match(request).then(cached => {

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#6558e8">
 <meta name="color-scheme" content="light">
 <title>قدم‌به‌قدم | آموزش ساخت سایت برای همه، از ۸ سال به بالا</title>
-<meta name="description" content="قدم‌به‌قدم یک آکادمی فارسی و رایگان است که با زبان ساده یاد می‌دهد چطور یک ایده را به سایت واقعی تبدیل کنی. شش درس کوتاه، تمرین عملی، کارگاه پیش‌نمایش و راهنمای کامل استفاده از سایت.">
+<meta name="description" content="قدم‌به‌قدم پلتفرم هوشمند ساخت سایت با هوش مصنوعی است: در هشت مرحله ساده اطلاعات برند و محتوایت را وارد کن، سایتت را بساز، پیش‌نمایش بگیر، دانلود کن و رایگان روی GitHub Pages منتشر کن.">
 <meta name="keywords" content="آموزش ساخت سایت، طراحی سایت بدون کدنویسی، آموزش فارسی، سایت برای کودکان، هوش مصنوعی، ساخت وب‌سایت">
 <meta name="author" content="قدم‌به‌قدم">
 <meta property="og:type" content="website">
@@ -19,6 +19,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="ai.css">
 </head>
 <body>
 <a class="skip" href="#main">رفتن به محتوای اصلی</a>
@@ -30,7 +31,8 @@
 </button>
 <nav class="desk-nav" aria-label="منوی اصلی">
 <button class="dnav active" data-page="home" aria-current="page">خانه</button>
-<button class="dnav" data-page="guide">راهنمای استفاده</button>
+<button class="dnav" data-page="ai">ساخت با AI</button>
+<button class="dnav" data-page="guide">راهنما</button>
 <button class="dnav" data-page="path">مسیر من</button>
 <button class="dnav" data-page="builder">کارگاه ساخت</button>
 <button class="dnav" data-page="progress">پیشرفت</button>
@@ -51,17 +53,20 @@
 <div>
 <b class="foottitle">بخش‌های سایت</b>
 <button class="footlink" data-page="home">صفحه اصلی</button>
+<button class="footlink" data-page="ai">ساخت سایت با هوش مصنوعی</button>
 <button class="footlink" data-page="guide">راهنمای کامل استفاده</button>
 <button class="footlink" data-page="path">مسیر یادگیری من</button>
 <button class="footlink" data-page="builder">کارگاه ساخت سایت</button>
 <button class="footlink" data-page="progress">پیشرفت و نشان‌ها</button>
+<button class="footlink" data-page="support">ارتباط با پشتیبانی</button>
 </div>
 <div>
 <b class="foottitle">راهنمای سریع</b>
 <button class="footlink" data-do="goto-guide-start">چطور شروع کنم؟</button>
 <button class="footlink" data-do="goto-faq">پرسش‌های متداول</button>
 <button class="footlink" data-do="goto-audience">برای هر سنی</button>
-<button class="footlink" data-do="goto-glossary">واژه‌نامه ساده</button>
+<button class="footlink" data-page="publish">انتشار رایگان با GitHub</button>
+<button class="footlink" data-page="hosting">خرید هاست و دامنه</button>
 <button class="footlink" data-page="profile">تنظیمات و اندازه متن</button>
 </div>
 </div>
@@ -72,13 +77,15 @@
 </footer>
 <nav class="bottom-nav" aria-label="منوی اصلی موبایل">
 <button class="nav active" data-page="home"><span aria-hidden="true">⌂</span>خانه</button>
-<button class="nav" data-page="guide"><span aria-hidden="true">؟</span>راهنما</button>
+<button class="nav" data-page="ai"><span aria-hidden="true">✦</span>ساخت AI</button>
 <button class="nav" data-page="path"><span aria-hidden="true">☷</span>مسیر من</button>
-<button class="nav" data-page="builder"><span aria-hidden="true">✧</span>کارگاه</button>
+<button class="nav" data-page="guide"><span aria-hidden="true">؟</span>راهنما</button>
 <button class="nav" data-page="progress"><span aria-hidden="true">◷</span>پیشرفت</button>
 </nav>
 </div>
 <div id="toast" role="status" aria-live="polite" class="toast"></div>
+<script src="config.js"></script>
 <script src="app.js"></script>
+<script src="ai.js"></script>
 </body>
 </html>

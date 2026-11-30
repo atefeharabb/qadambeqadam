@@ -111,6 +111,9 @@ function go(page) {
   window.scrollTo({ top: 0, behavior: motionOff() ? "auto" : "smooth" });
 }
 
+/* برای اینکه ماژول هوش مصنوعی بتواند از همان روتر استفاده کند */
+window.QadamGo = go;
+
 function goHomeSection(id) {
   if (s.page !== "home") {
     s.page = "home";
@@ -131,7 +134,8 @@ function typeName() {
 }
 
 function syncNav() {
-  const active = s.page === "lesson" ? "path" : s.page;
+  const aiPages = ["ai", "result", "publish", "hosting", "support"];
+  const active = s.page === "lesson" ? "path" : aiPages.indexOf(s.page) !== -1 ? "ai" : s.page;
   document.querySelectorAll(".dnav, .nav").forEach(function (button) {
     const on = button.dataset.page === active;
     button.classList.toggle("active", on);
@@ -152,6 +156,7 @@ function render() {
   else if (s.page === "builder") builder();
   else if (s.page === "progress") progress();
   else if (s.page === "profile") profile();
+  else if (window.QadamAI && window.QadamAI.pages.indexOf(s.page) !== -1) window.QadamAI.render(s.page);
   else home();
   main.focus({ preventScroll: true });
 }
@@ -479,7 +484,7 @@ function home() {
   main.innerHTML = `
   <section class="hero">
     <div class="hero-copy">
-      <span class="eyebrow">✦ آکادمی ساخت سایت برای همه</span>
+      <span class="eyebrow">✦ پلتفرم هوشمند ساخت سایت با هوش مصنوعی</span>
       <div class="hero-badges">
         <span class="pill">رایگان و بدون ثبت‌نام</span>
         <span class="pill soft">مناسب ۸ سال به بالا</span>
@@ -488,8 +493,8 @@ function home() {
       <h1>ایده‌ات را به یک سایت واقعی تبدیل کن؛ <span>قدم‌به‌قدم و بدون ترس.</span></h1>
       <p class="lead">لازم نیست برنامه‌نویسی بلد باشی. در شش درس کوتاه یاد می‌گیری ایده‌ات را روشن کنی، درخواست درست بنویسی، ظاهر سایتت را انتخاب کنی و صفحهٔ اول را بسازی. هر درس چند دقیقه است و هر وقت خواستی می‌توانی برگردی.</p>
       <div class="hero-cta">
-        <button class="button primary" data-do="start">از صفر شروع کن ←</button>
-        <button class="button outline" data-page="guide">راهنمای کامل استفاده</button>
+        <button class="button primary" data-page="ai">ساخت سایت من با هوش مصنوعی ✦</button>
+        <button class="button outline" data-do="start">از صفر شروع کن ←</button>
       </div>
       <div class="trustbar">
         <span class="trust"><i aria-hidden="true">✓</i>بدون نیاز به کدنویسی</span>
@@ -518,6 +523,24 @@ function home() {
     <div><b>۸+</b><small>سال سن مناسب</small></div>
     <div><b>۰</b><small>هزینه و بدون ثبت‌نام</small></div>
   </div>
+
+  <section class="section ai-band" id="ai-builder">
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">جدید · موتور هوش مصنوعی واقعی</span>
+        <h2>سایتت را با هوش مصنوعی بساز</h2>
+        <p>هشت مرحلهٔ ساده را پر کن؛ هوش مصنوعی یک فایل HTML کامل، واکنش‌گرا و آمادهٔ انتشار برایت می‌سازد. بعد می‌توانی همان‌جا اصلاحش کنی، پیش‌نمایش بگیری و دانلود کنی.</p>
+      </div>
+      <button class="button primary" data-page="ai">شروع ساخت با AI ✦</button>
+    </div>
+    <div class="rules-grid">
+      <article class="rulecard"><h3><i aria-hidden="true">۱</i>فرم هشت‌مرحله‌ای</h3><p>معرفی، برند، ظاهر، صفحات، امکانات، محتوا، تصاویر و بررسی نهایی — با ذخیرهٔ خودکار و امکان ویرایش هر مرحله.</p></article>
+      <article class="rulecard"><h3><i aria-hidden="true">۲</i>تولید HTML واقعی</h3><p>خروجی یک فایل مستقل با CSS و JavaScript داخلی است؛ بدون وابستگی به فایل‌های بیرونی و آمادهٔ آپلود.</p></article>
+      <article class="rulecard"><h3><i aria-hidden="true">۳</i>اصلاح با جمله</h3><p>بنویس «هدر را حرفه‌ای‌تر کن» یا «بخش نظرات اضافه کن» و نسخهٔ جدید را بگیر.</p></article>
+      <article class="rulecard"><h3><i aria-hidden="true">۴</i>انتشار رایگان</h3><p>راهنمای قدم‌به‌قدم GitHub Pages و مسیر خرید هاست و دامنه، جدا و کامل.</p></article>
+    </div>
+    <a class="thanks" href="https://velnix.com" target="_blank" rel="noopener">توسعه‌یافته توسط ولنیکس · Velnix Digital Solution</a>
+  </section>
 
   <section class="section">
     <div class="section-head"><div><span class="eyebrow">سه کار ساده، به ترتیب</span><h2>این سایت چه کاری برای تو می‌کند؟</h2><p>قدم‌به‌قدم یک کلاس شلوغ نیست؛ سه کار را تکرار می‌کنیم تا سایتت شکل بگیرد.</p></div></div>
@@ -1260,7 +1283,12 @@ document.addEventListener("click", function (event) {
     case "preview-button": ping("این دکمه در پیش‌نمایش نمایشی است."); break;
     case "reset":
       if (window.confirm("همهٔ پیشرفت، پاسخ‌ها و تنظیمات پاک شود؟")) {
-        try { localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); } catch (error) { /* بی‌اهمیت */ }
+        try {
+          localStorage.removeItem(KEY);
+          localStorage.removeItem(OLD_KEY);
+          localStorage.removeItem("qadam-ai-v1");
+          localStorage.removeItem("qadam-ai-session");
+        } catch (error) { /* بی‌اهمیت */ }
         s = Object.assign({}, base);
         save();
         applySize();

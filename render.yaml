@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: qadam-be-qadam-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://api.openai.com/v1
+      - key: AI_MODEL
+        value: gpt-4o-mini
+      - key: AI_MAX_OUTPUT_TOKENS
+        value: "16000"
+      - key: AI_MAX_CONTINUATIONS
+        value: "2"
+      - key: ALLOWED_ORIGINS
+        value: https://atefeharabb.github.io,http://localhost:8080
+      - key: FREE_GENERATE_PER_SESSION
+        value: "3"
+      - key: FREE_REFINE_PER_SESSION
+        value: "8"
+      - key: QUOTA_WINDOW_HOURS
+        value: "24"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "30"
+      - key: QADAM_SITE_URL
+        value: https://atefeharabb.github.io/qadambeqadam/
+      - key: LOG_LEVEL
+        value: info

@@ -1,0 +1,19 @@
+{
+  "name": "qadam-be-qadam-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Backend for Qadam Be Qadam — AI website generator (Express + OpenAI-compatible provider)",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node test/smoke.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

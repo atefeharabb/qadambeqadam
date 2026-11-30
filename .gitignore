@@ -1,0 +1,14 @@
+# وابستگی‌ها
+node_modules/
+server/node_modules/
+
+# متغیرهای محیطی و کلیدها
+.env
+.env.*
+!.env.example
+
+# فایل‌های موقت
+*.log
+.DS_Store
+Thumbs.db
+.tmp/
