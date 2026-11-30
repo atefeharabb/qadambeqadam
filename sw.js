@@ -1,4 +1,4 @@
-const CACHE = "qadam-v6";
+const CACHE = "qadam-v7";
 const ASSETS = [
   "./",
   "./index.html",
@@ -36,6 +36,27 @@ self.addEventListener("fetch", event => {
   // درخواست‌های API هرگز کش نمی‌شوند
   if (url.pathname.indexOf("/api/") === 0) return;
 
+  // فایل‌های برنامه: اول شبکه، بعد کش — تا نسخهٔ تازه بعد از هر انتشار دیده شود
+  const freshFirst =
+    request.mode === "navigate" || /\.(?:html|js|css|json)$/i.test(url.pathname);
+
+  if (freshFirst) {
+    event.respondWith(
+      fetch(request)
+        .then(response => {
+          const copy = response.clone();
+          caches.open(CACHE).then(cache => cache.put(request, copy));
+          return response;
+        })
+        .catch(() =>
+          caches.match(request).then(cached =>
+            cached || (request.mode === "navigate" ? caches.match("./index.html") : Response.error())
+          )
+        )
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(request).then(cached => {
       if (cached) return cached;
@@ -43,9 +64,7 @@ self.addEventListener("fetch", event => {
         const copy = response.clone();
         caches.open(CACHE).then(cache => cache.put(request, copy));
         return response;
-      }).catch(() =>
-        request.mode === "navigate" ? caches.match("./index.html") : Response.error()
-      );
+      }).catch(() => Response.error());
     })
   );
 });
