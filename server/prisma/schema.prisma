@@ -1,0 +1,157 @@
+// Prisma schema — PostgreSQL در Production
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+  GUEST
+}
+
+enum ProjectStatus {
+  DRAFT
+  GENERATED
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(USER)
+  active       Boolean  @default(true)
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  projects  Project[]
+  uploads   Upload[]
+  usageLogs UsageLog[]
+
+  @@index([role])
+}
+
+model Project {
+  id                 String        @id @default(uuid())
+  userId             String
+  projectName        String
+  businessType       String
+  description        String        @default("")
+  selectedTemplateId String?
+  status             ProjectStatus @default(DRAFT)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  template Template? @relation(fields: [selectedTemplateId], references: [id], onDelete: SetNull)
+  data     ProjectData?
+  websites GeneratedWebsite[]
+  revisions ProjectRevision[]
+  uploads  Upload[]
+  usageLogs UsageLog[]
+
+  @@index([userId])
+  @@index([selectedTemplateId])
+}
+
+model ProjectData {
+  id             String   @id @default(uuid())
+  projectId      String   @unique
+  brandInfo      Json
+  designSettings Json
+  pages          Json
+  features       Json
+  contactInfo    Json
+  content        Json
+  uploadedAssets Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Template {
+  id            String   @id
+  name          String
+  slug          String   @unique
+  category      String
+  description   String
+  previewImage  String?
+  configuration Json
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  projects Project[]
+
+  @@index([category])
+}
+
+model GeneratedWebsite {
+  id          String   @id @default(uuid())
+  projectId   String
+  version     Int
+  htmlContent String
+  filePath    String
+  zipPath     String?
+  meta        Json
+  createdAt   DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, version])
+  @@index([projectId])
+}
+
+model ProjectRevision {
+  id        String   @id @default(uuid())
+  projectId String
+  version   Int
+  changes   Json
+  createdAt DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, version])
+}
+
+model UsageLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String
+  projectId String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+}
+
+model Upload {
+  id           String   @id @default(uuid())
+  userId       String
+  projectId    String?
+  filename     String
+  originalName String
+  mime         String
+  size         Int
+  path         String
+  createdAt    DateTime @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([projectId])
+}

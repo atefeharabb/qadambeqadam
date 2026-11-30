@@ -471,3 +471,8 @@ td{color:var(--muted)}
   body{background:#fff}
   .card,.article,.lessonbox{box-shadow:none;border-color:#ccc}
 }
+
+/* لوگوی برند */
+.logo.logo-img{background:none;box-shadow:none;border-radius:0;object-fit:contain;padding:0}
+.topbar .brand:hover .logo-img{transform:translateY(-1px) rotate(-2deg)}
+.logo-img{transition:transform .25s ease}

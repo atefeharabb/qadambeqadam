@@ -1,19 +1,38 @@
 {
-  "name": "qadam-be-qadam-server",
-  "version": "1.0.0",
+  "name": "qadam-be-qadam-api",
+  "version": "2.0.0",
   "private": true,
-  "description": "Backend for Qadam Be Qadam — AI website generator (Express + OpenAI-compatible provider)",
+  "description": "Backend خصوصی قدم‌به‌قدم — سایت‌ساز بدون هوش مصنوعی خارجی (Express + Prisma/PostgreSQL)",
   "type": "module",
-  "main": "src/index.js",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
-    "start": "node src/index.js",
-    "dev": "node --watch src/index.js",
-    "test": "node test/smoke.test.js"
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "vitest run",
+    "test:engine": "node --test test/engine.test.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate deploy",
+    "prisma:dev": "prisma migrate dev",
+    "db:seed": "node src/db/seed.js"
   },
   "dependencies": {
-    "express": "^4.21.2"
+    "@prisma/client": "^6.3.0",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "jszip": "^3.10.1",
+    "multer": "^2.0.2",
+    "prisma": "^6.3.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0",
+    "vitest": "^2.1.9"
   }
 }

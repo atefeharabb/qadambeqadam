@@ -1,4 +1,4 @@
-const CACHE = "qadam-v7";
+const CACHE = "qadam-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -6,7 +6,7 @@ const ASSETS = [
   "./ai.css",
   "./config.js",
   "./app.js",
-  "./ai.js",
+  "./studio.css","./studio/app.js","./studio/api.js","./studio/auth.js","./studio/profile.js","./logo.svg","./studio/state.js","./studio/pages.js","./vendor/jszip.min.js",
   "./manifest.json",
   "./icon.svg"
 ];

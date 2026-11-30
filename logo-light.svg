@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 120" role="img" aria-label="قدم‌به‌قدم">
+  <g fill="#60a5fa">
+    <rect x="6" y="88" width="46" height="20" rx="10"/>
+    <rect x="28" y="65" width="46" height="20" rx="10"/>
+    <rect x="50" y="42" width="46" height="20" rx="10"/>
+  </g>
+  <path fill="#ffffff" d="M82 4c3-2 6 0 8 3l42 56c2 3 0 6-3 7l-20 5 10 22c1 3-1 5-3 6l-14 6c-2 1-5 0-6-2l-10-22-16 12c-3 2-6 0-6-3L78 9c0-2 1-4 4-5z"/>
+</svg>

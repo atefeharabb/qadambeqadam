@@ -1,7 +1,7 @@
 {
   "name": "قدم‌به‌قدم | پلتفرم هوشمند ساخت سایت",
   "short_name": "قدم‌به‌قدم",
-  "description": "با هوش مصنوعی سایت بساز، پیش‌نمایش بگیر، دانلود کن و رایگان منتشر کن — همراه با درس‌های کوتاه فارسی.",
+  "description": "با قدم‌به‌قدم سایت بساز، از ۲۰ قالب انتخاب کن، پیش‌نمایش بگیر، دانلود کن و رایگان منتشر کن — بدون کدنویسی.",
   "lang": "fa",
   "dir": "rtl",
   "start_url": "./",
@@ -10,7 +10,7 @@
   "orientation": "any",
   "categories": ["education", "productivity"],
   "background_color": "#f6f7fc",
-  "theme_color": "#6558e8",
+  "theme_color": "#1d4ed8",
   "icons": [
     {
       "src": "icon.svg",

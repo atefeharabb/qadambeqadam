@@ -1,0 +1,673 @@
+/* کنترلر استودیو: رندر صفحه‌ها، رخدادها و اتصال به روتر اصلی */
+
+import * as API from "./api.js";
+import { currentUser, registerAccount, loginAccount, logoutAccount } from "./auth.js";
+import {
+  S,
+  loadState,
+  saveState,
+  setValue,
+  toggleArray,
+  blankForm,
+  sections,
+  setSections,
+  validateStep,
+  addImage,
+  removeImage,
+  generateWebsite,
+  saveProject,
+  openApiProject,
+  openLocalProject,
+  deleteLocalProject,
+  downloadHtml,
+  downloadZip,
+  openPreviewTab,
+  applyPalette,
+  palettePresets,
+  previewUrl,
+  templatePreview,
+  localBuild,
+  localHistory,
+  userHistory,
+  compressImage
+} from "./state.js";
+import * as P from "./pages.js";
+import { findTemplate } from "../engine/catalog.js";
+
+const main = document.getElementById("main");
+const PAGES = ["build", "templates", "result", "editor", "projects", "account", "admin", "publish", "hosting", "support"];
+const thumbUrls = [];
+let current = "home";
+let liveTimer = null;
+let modalEl = null;
+let adminData = null;
+let projectsApi = [];
+
+function go(page) {
+  if (typeof window.QadamGo === "function") {
+    window.QadamGo(page);
+    return;
+  }
+  render(page);
+}
+
+function ping(message) {
+  if (typeof window.QadamToast === "function") {
+    window.QadamToast(message);
+    return;
+  }
+  const toast = document.getElementById("toast");
+  if (!toast) return;
+  toast.textContent = message;
+  toast.classList.add("show");
+  clearTimeout(ping.timer);
+  ping.timer = setTimeout(() => toast.classList.remove("show"), 2600);
+}
+
+function revokeThumbs() {
+  thumbUrls.forEach((url) => URL.revokeObjectURL(url));
+  thumbUrls.length = 0;
+}
+
+function syncNav() {
+  const map = {
+    build: "build",
+    templates: "templates",
+    result: "build",
+    editor: "projects",
+    projects: "projects",
+    account: "account",
+    admin: "account",
+    publish: "build",
+    hosting: "build",
+    support: "support"
+  };
+  document.querySelectorAll(".dnav, .nav").forEach((button) => {
+    const on = button.dataset.page === (map[current] || current);
+    button.classList.toggle("active", on);
+    if (on) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+}
+
+function syncAvatar() {
+  const user = currentUser();
+  const avatar = document.querySelector(".avatar");
+  if (!avatar) return;
+  avatar.textContent = user ? (user.firstName || "؟").trim().slice(0, 1) : "؟";
+  avatar.setAttribute("aria-label", user ? "پروفایل " + user.firstName : "ورود به حساب");
+}
+
+/* ---------------- رندر ---------------- */
+
+export function render(page) {
+  current = PAGES.indexOf(page) !== -1 ? page : "build";
+  revokeThumbs();
+  if (current === "build") main.innerHTML = P.wizardPage();
+  else if (current === "templates") main.innerHTML = P.templatesPage();
+  else if (current === "result") main.innerHTML = P.resultPage();
+  else if (current === "editor") main.innerHTML = P.editorPage();
+  else if (current === "projects") main.innerHTML = P.projectsPage(userHistory(), projectsApi);
+  else if (current === "account") main.innerHTML = P.accountPage();
+  else if (current === "admin") main.innerHTML = P.adminPage(adminData);
+  else if (current === "publish") main.innerHTML = P.publishPage();
+  else if (current === "hosting") main.innerHTML = P.hostingPage();
+  else if (current === "support") main.innerHTML = P.supportPage();
+  syncNav();
+  afterRender();
+  try {
+    main.focus({ preventScroll: true });
+  } catch (error) {
+    /* بی‌اثر */
+  }
+}
+
+function afterRender() {
+  if (current === "templates") mountThumbnails();
+  if (current === "editor") {
+    paintLivePreview();
+    loadVersions();
+  }
+  if (current === "account") syncAvatar();
+  if (current === "admin") loadAdmin();
+  if (current === "projects") loadProjects();
+  if (current === "result" && S.result && S.result.needsLoad) loadResultPreview();
+}
+
+function mountThumbnails() {
+  const frames = [...document.querySelectorAll("[data-thumb]")];
+  const mount = (frame) => {
+    if (frame.dataset.mounted === "1") return;
+    frame.dataset.mounted = "1";
+    try {
+      const site = localBuild(frame.getAttribute("data-thumb"));
+      const url = URL.createObjectURL(new Blob([site.singleHtml], { type: "text/html;charset=utf-8" }));
+      thumbUrls.push(url);
+      frame.setAttribute("src", url);
+    } catch (error) {
+      /* پیش‌نمایش یک قالب خراب، بقیه را متوقف نمی‌کند */
+    }
+  };
+  if (!("IntersectionObserver" in window)) {
+    frames.forEach(mount);
+    return;
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        observer.unobserve(entry.target);
+        requestAnimationFrame(() => mount(entry.target));
+      });
+    },
+    { rootMargin: "320px 0px" }
+  );
+  frames.forEach((frame) => observer.observe(frame));
+}
+
+function paintLivePreview() {
+  const frame = document.querySelector("[data-live-preview]");
+  if (!frame) return;
+  frame.src = previewUrl(P.livePreviewHtml());
+}
+
+function scheduleLivePreview() {
+  if (current !== "editor") return;
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(paintLivePreview, 350);
+}
+
+async function loadResultPreview() {
+  try {
+    await generateWebsite();
+  } catch (error) {
+    ping(error.message || "تولید پیش‌نمایش ناموفق بود.");
+  }
+  if (current === "result") render("result");
+}
+
+async function loadProjects() {
+  if (!API.apiMode()) return;
+  try {
+    const data = await API.apiJson("/api/projects");
+    projectsApi = data.projects || [];
+  } catch (error) {
+    projectsApi = [];
+  }
+  if (current === "projects") render("projects");
+}
+
+async function loadVersions() {
+  if (!API.apiMode() || !S.projectId) return;
+  const box = document.querySelector("[data-versions]");
+  if (!box) return;
+  try {
+    const data = await API.apiJson(`/api/projects/${S.projectId}/versions`);
+    box.innerHTML = P.versionsHtml(data.versions || []);
+  } catch (error) {
+    /* فهرست نسخه‌ها اختیاری است */
+  }
+}
+
+async function loadAdmin() {
+  if (!API.isAdmin()) return;
+  try {
+    const [overview, users, templates, logs] = await Promise.all([
+      API.apiJson("/api/admin/overview"),
+      API.apiJson("/api/admin/users?take=50"),
+      API.apiJson("/api/admin/templates"),
+      API.apiJson("/api/admin/logs?take=50")
+    ]);
+    adminData = { overview, users: users.users || [], templates: templates.templates || [], logs: logs.logs || [] };
+  } catch (error) {
+    adminData = null;
+    ping(API.friendly(error));
+  }
+  if (current === "admin") render("admin");
+}
+
+async function run(task, success) {
+  try {
+    await task();
+    if (success) ping(success);
+  } catch (error) {
+    ping(error.message || "انجام این کار ممکن نشد.");
+  }
+}
+
+/* ---------------- رخدادها ---------------- */
+
+function moveSection(button) {
+  const key = button.getAttribute("data-value");
+  const dir = button.getAttribute("data-dir");
+  const list = sections().slice();
+  const index = list.indexOf(key);
+  if (index === -1) return;
+  const target = dir === "up" ? index - 1 : index + 1;
+  if (target < 0 || target >= list.length) return;
+  list.splice(target, 0, list.splice(index, 1)[0]);
+  setSections(list);
+  saveState(true);
+  render("editor");
+}
+
+async function onAction(element) {
+  const act = element.getAttribute("data-sact");
+  const value = element.getAttribute("data-value");
+  const index = Number(element.getAttribute("data-index"));
+
+  if (act === "business") {
+    setValue("businessType", value);
+    render("build");
+    return;
+  }
+  if (act === "palette") {
+    const palette = palettePresets().find((item) => item.id === value);
+    if (palette) {
+      applyPalette(palette);
+      render("build");
+    }
+    return;
+  }
+  if (act === "theme") {
+    setValue("design.theme", value === "dark" ? "dark" : "light");
+    render("build");
+    return;
+  }
+  if (act === "style") {
+    setValue("design.style", value);
+    render("build");
+    return;
+  }
+  if (act === "step") {
+    S.step = Math.min(7, Math.max(0, Number(value) || 0));
+    saveState(true);
+    render("build");
+    return;
+  }
+  if (act === "next") {
+    const error = validateStep(S.step);
+    if (error) {
+      S.error = error;
+      render("build");
+      ping(error);
+      return;
+    }
+    S.error = "";
+    S.step = Math.min(7, S.step + 1);
+    saveState(true);
+    render("build");
+    return;
+  }
+  if (act === "prev") {
+    S.error = "";
+    S.step = Math.max(0, S.step - 1);
+    saveState(true);
+    render("build");
+    return;
+  }
+  if (act === "to-templates") {
+    for (let i = 0; i <= 6; i += 1) {
+      const error = validateStep(i);
+      if (error) {
+        S.step = i;
+        saveState(true);
+        render("build");
+        ping(error);
+        return;
+      }
+    }
+    const top = P.recommendTop ? P.recommendTop() : null;
+    if (top) S.templateId = top;
+    saveState(true);
+    go("templates");
+    return;
+  }
+  if (act === "filter-templates") {
+    P.setTemplateFilter(value);
+    render("templates");
+    return;
+  }
+  if (act === "preview-template") {
+    openTemplateModal(value);
+    return;
+  }
+  if (act === "choose-template") {
+    closeModal();
+    const chosen = findTemplate(value) ? value : S.templateId;
+    S.templateId = chosen;
+    const layout = findTemplate(chosen).layout.sections;
+    if (!Array.isArray(S.data.sections) || !S.data.sections.length) S.data.sections = layout.slice();
+    saveState(true);
+    element.setAttribute("disabled", "true");
+    await run(async () => {
+      if (API.apiMode()) {
+        await API.ensureSession();
+        await saveProject();
+      }
+      await generateWebsite();
+      go("result");
+    }, "سایت ساخته شد.");
+    return;
+  }
+  if (act === "device") {
+    S.device = ["desktop", "tablet", "mobile"].includes(value) ? value : "desktop";
+    saveState();
+    render(current);
+    return;
+  }
+  if (act === "download-html") {
+    await run(downloadHtml, "فایل HTML دانلود شد.");
+    return;
+  }
+  if (act === "download-zip") {
+    await run(downloadZip, "فایل ZIP دانلود شد.");
+    return;
+  }
+  if (act === "open-tab") {
+    await run(openPreviewTab);
+    return;
+  }
+  if (act === "new-site") {
+    blankForm();
+    go("build");
+    return;
+  }
+  if (act === "open-project") {
+    await run(async () => {
+      const ok = API.apiMode() ? await openApiProject(value) : openLocalProject(value);
+      if (!ok) throw new Error("پروژه پیدا نشد.");
+      go(S.result && S.result.needsLoad ? "editor" : "editor");
+    });
+    return;
+  }
+  if (act === "delete-project") {
+    if (!window.confirm("این پروژه از تاریخچهٔ مرورگر حذف شود؟")) return;
+    deleteLocalProject(value);
+    saveState(true);
+    render("projects");
+    ping("پروژه حذف شد.");
+    return;
+  }
+  if (act === "save-edits") {
+    await run(async () => {
+      if (API.apiMode()) {
+        await API.ensureSession();
+        await saveProject();
+      }
+      await generateWebsite();
+      saveState(true);
+      paintLivePreview();
+    }, "تغییرات ذخیره شد.");
+    return;
+  }
+  if (act === "restore-version") {
+    if (!S.projectId) {
+      ping("در حالت محلی، نسخه‌ها در تاریخچهٔ مرورگر ذخیره می‌شوند.");
+      return;
+    }
+    await run(async () => {
+      await API.apiJson(`/api/projects/${S.projectId}/versions/${value}/restore`, { method: "POST" });
+      await openApiProject(S.projectId);
+      go("editor");
+    }, "نسخه بازیابی شد.");
+    return;
+  }
+  if (act === "add-section") {
+    const select = document.getElementById("add-section");
+    const key = select && select.value;
+    if (!key) return;
+    setSections([...sections(), key]);
+    saveState(true);
+    render("editor");
+    return;
+  }
+  if (act === "remove-section") {
+    setSections(sections().filter((key) => key !== value));
+    saveState(true);
+    render("editor");
+    return;
+  }
+  if (act === "move-section") {
+    moveSection(element);
+    return;
+  }
+  if (act === "add-custom-page") {
+    const input = document.getElementById("custom-page-title");
+    const title = (input && input.value.trim()) || "";
+    if (!title) {
+      ping("عنوان صفحه را بنویسید.");
+      return;
+    }
+    S.data.customPages = [...(S.data.customPages || []), title].slice(0, 6);
+    S.data.pages = [...S.data.pages, `custom-${S.data.customPages.length}`];
+    saveState(true);
+    render(current);
+    ping("صفحه اضافه شد.");
+    return;
+  }
+  if (act === "remove-page") {
+    const title = (S.data.customPages || [])[index];
+    S.data.customPages = (S.data.customPages || []).filter((_, i) => i !== index);
+    S.data.pages = S.data.pages.filter((id) => !id.startsWith("custom-"));
+    if (title) S.data.pages = [...S.data.pages, ...S.data.customPages.map((_, i) => `custom-${i + 1}`)];
+    saveState(true);
+    render(current);
+    return;
+  }
+  if (act === "remove-image") {
+    const slot = element.getAttribute("data-slot");
+    removeImage(slot, index);
+    render(current);
+    return;
+  }
+  if (act === "add-product") {
+    if (!Array.isArray(S.data.products)) S.data.products = [];
+    S.data.products.push({ name: "", price: "", tag: "", text: "", image: "" });
+    saveState(true);
+    render("editor");
+    return;
+  }
+  if (act === "remove-product") {
+    if (Array.isArray(S.data.products) && S.data.products[index] !== undefined) {
+      S.data.products.splice(index, 1);
+      saveState(true);
+      render("editor");
+    }
+    return;
+  }
+  if (act === "account-logout") {
+    logoutAccount();
+    syncAvatar();
+    render("account");
+    ping("از حساب خارج شدید.");
+    return;
+  }
+  if (act === "toggle-template" || act === "toggle-user") {
+    await run(async () => {
+      if (act === "toggle-template") {
+        await API.apiJson(`/api/admin/templates/${value}`, { method: "PATCH", body: { isActive: element.dataset.active !== "true" } });
+      } else {
+        await API.apiJson(`/api/admin/users/${value}`, { method: "PATCH", body: { role: element.dataset.active === "true" ? "USER" : "ADMIN" } });
+      }
+      await loadAdmin();
+    }, "به‌روزرسانی شد.");
+  }
+}
+
+document.addEventListener("click", (event) => {
+  const actionEl = event.target.closest("[data-sact]");
+  if (actionEl) {
+    event.preventDefault();
+    onAction(actionEl);
+    return;
+  }
+  const pick = event.target.closest("[data-pick]");
+  if (pick) {
+    event.preventDefault();
+    const path = pick.getAttribute("data-pick");
+    const value = pick.getAttribute("data-value");
+    if (path === "pages" && pick.getAttribute("aria-disabled") === "true") return;
+    if (pick.getAttribute("data-multi") === "1") toggleArray(path, value);
+    else setValue(path, value);
+    saveState(true);
+    render(current);
+    return;
+  }
+  if (event.target.closest("[data-modal-close]")) {
+    closeModal();
+    return;
+  }
+  const device = event.target.closest("[data-modal-device]");
+  if (device) {
+    const inner = modalEl && modalEl.querySelector(".modal-inner");
+    if (inner) inner.setAttribute("data-device", device.getAttribute("data-modal-device"));
+    modalEl.querySelectorAll("[data-modal-device]").forEach((item) => item.classList.toggle("on", item === device));
+    return;
+  }
+  if (modalEl && event.target === modalEl) closeModal();
+});
+
+document.addEventListener("input", (event) => {
+  const productField = event.target.closest("[data-product-field]");
+  if (productField) {
+    const key = productField.getAttribute("data-product-field");
+    const rowIndex = Number(productField.getAttribute("data-index"));
+    if (Array.isArray(S.data.products) && S.data.products[rowIndex]) {
+      S.data.products[rowIndex][key] = productField.value;
+      saveState();
+      scheduleLivePreview();
+    }
+    return;
+  }
+  const field = event.target.closest("[data-sfield]");
+  if (!field) return;
+  const path = field.getAttribute("data-sfield");
+  if (path === "__template") {
+    S.templateId = findTemplate(field.value) ? field.value : S.templateId;
+    S.data.sections = findTemplate(S.templateId).layout.sections.slice();
+    saveState(true);
+    return;
+  }
+  setValue(path, field.value);
+  const colorKey = field.getAttribute("data-color-out");
+  if (colorKey) {
+    const code = document.querySelector(`[data-color-code="${colorKey}"]`);
+    if (code) code.textContent = field.value;
+    const swatch = document.querySelector(".live-swatch");
+    if (swatch) {
+      const map = { primary: "--sp", accent: "--sa", background: "--sb", text: "--st" };
+      swatch.style.setProperty(map[colorKey], field.value);
+    }
+  }
+  scheduleLivePreview();
+});
+
+document.addEventListener("change", async (event) => {
+  const productImage = event.target.closest("[data-product-image]");
+  if (productImage) {
+    const file = productImage.files && productImage.files[0];
+    const rowIndex = Number(productImage.getAttribute("data-product-image"));
+    productImage.value = "";
+    if (!file || !Array.isArray(S.data.products) || !S.data.products[rowIndex]) return;
+    try {
+      S.data.products[rowIndex].image = await compressImage(file);
+      saveState(true);
+      ping("تصویر محصول ثبت شد.");
+      render("editor");
+    } catch (error) {
+      ping(error.message || "تصویر انتخاب نشد.");
+    }
+    return;
+  }
+  const upload = event.target.closest("[data-upload]");
+  if (upload) {
+    const file = upload.files && upload.files[0];
+    const slot = upload.getAttribute("data-upload");
+    upload.value = "";
+    if (!file) return;
+    try {
+      await addImage(slot, file);
+      ping("تصویر اضافه شد.");
+      render(current);
+    } catch (error) {
+      ping(API.friendly(error));
+    }
+    return;
+  }
+  const field = event.target.closest("[data-sfield]");
+  if (field) {
+    setValue(field.getAttribute("data-sfield"), field.value);
+    scheduleLivePreview();
+  }
+});
+
+document.addEventListener("submit", async (event) => {
+  const accountForm = event.target.closest("[data-account-form]");
+  if (accountForm) {
+    event.preventDefault();
+    const kind = accountForm.getAttribute("data-account-form");
+    const values = Object.fromEntries(new FormData(accountForm).entries());
+    const box = accountForm.querySelector("[data-account-error]");
+    try {
+      if (kind === "login") loginAccount(values.phone);
+      else registerAccount(values);
+      syncAvatar();
+      render("account");
+      ping(kind === "login" ? "خوش آمدید." : "حساب شما ساخته شد.");
+    } catch (error) {
+      if (box) {
+        box.hidden = false;
+        box.textContent = error.message;
+      }
+    }
+    return;
+  }
+  const wizard = event.target.closest("[data-wizard]");
+  if (wizard) event.preventDefault();
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && modalEl) closeModal();
+});
+
+async function openTemplateModal(templateId) {
+  closeModal();
+  const info = findTemplate(templateId);
+  if (!info) return;
+  modalEl = document.createElement("div");
+  modalEl.className = "modal";
+  modalEl.innerHTML = `<div class="modal-inner" data-device="desktop">
+    <div class="modal-head"><b>${P.esc(info.nameFa)} <small dir="ltr">${P.esc(info.name)}</small></b>
+      <div class="modal-actions"><button class="button primary sm" data-sact="choose-template" data-value="${info.id}">انتخاب این قالب</button>
+      <button class="modal-close" data-modal-close aria-label="بستن">×</button></div></div>
+    <iframe title="پیش‌نمایش ${P.esc(info.nameFa)}" sandbox="allow-scripts allow-forms allow-popups allow-same-origin"></iframe>
+    <div class="modal-foot"><div class="devices">
+      <button class="devicebtn on" data-modal-device="desktop">دسکتاپ</button>
+      <button class="devicebtn" data-modal-device="tablet">تبلت</button>
+      <button class="devicebtn" data-modal-device="mobile">موبایل</button>
+    </div><span class="note">${P.esc(info.description)}</span></div>
+  </div>`;
+  document.body.appendChild(modalEl);
+  const frame = modalEl.querySelector("iframe");
+  frame.src = previewUrl(await templatePreview(templateId));
+}
+
+function closeModal() {
+  if (modalEl) modalEl.remove();
+  modalEl = null;
+}
+
+/* ---------------- اتصال به روتر اصلی ---------------- */
+
+window.QadamStudio = { pages: PAGES, render, state: S };
+window.QadamAI = { pages: PAGES, render, config: API.CFG };
+
+try {
+  const boot = JSON.parse(localStorage.getItem("qadam-v2") || "{}").page;
+  if (!currentUser()) go("account");
+  else if (boot && (PAGES.indexOf(boot) !== -1 || document.getElementById("main"))) render(PAGES.indexOf(boot) !== -1 ? boot : "build");
+  syncAvatar();
+} catch (error) {
+  /* شروع از خانه هم اشکالی ندارد */
+}
