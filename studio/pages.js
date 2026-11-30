@@ -71,17 +71,7 @@ function stepSubject() {
 }
 
 function stepBrand() {
-  return `<div class="grid2">
-    ${field("نام سایت", "brand.siteName", { required: true, max: 80, placeholder: "کافهٔ باران" })}
-    ${field("نام برند", "brand.brandName", { max: 80, placeholder: "اگر با نام سایت یکی است خالی بگذارید" })}
-  </div>
-  ${field("شعار برند", "brand.slogan", { max: 140, placeholder: "هر روز تازه، هر روز ساده" })}
-  ${field("توضیح کوتاه برند", "brand.shortDesc", { textarea: true, rows: 3, max: 400, placeholder: "در دو جمله بگویید چه کاری انجام می‌دهید و چه فایده‌ای دارید." })}
-  <div class="grid2">
-    ${field("حوزهٔ فعالیت", "brand.field", { max: 120, placeholder: "کافه و رستوران" })}
-    ${field("مخاطبان هدف", "brand.audience", { max: 200, placeholder: "ساکنان محله، دانشجویان" })}
-  </div>
-  ${field("هدف اصلی سایت", "brand.goal", { max: 200, placeholder: "گرفتن سفارش، رزرو نوبت، معرفی نمونه‌کار" })}`;
+  return templateQuestions();
 }
 
 function stepLook() {
@@ -258,6 +248,17 @@ function stepBody() {
   if (id === "media") return stepMedia();
   return stepReview();
 }
+
+const STEPS = [
+  { id: "subject", title: "موضوع وب‌سایت", hint: "چه نوع سایتی می‌خواهید بسازید؟ موضوع را انتخاب کنید تا قالب مناسب پیشنهاد شود." },
+  { id: "brand", title: "اطلاعات برند", hint: "نام سایت، شعار و معرفی کوتاه. این اطلاعات در همهٔ قالب‌ها استفاده می‌شوند." },
+  { id: "look", title: "رنگ و ظاهر", hint: "پالت رنگی، فونت، حالت روشن یا تیره و سبک طراحی را انتخاب کنید." },
+  { id: "pages", title: "صفحه‌ها", hint: "صفحه‌هایی که سایت شما لازم دارد را انتخاب کنید. صفحه اصلی همیشه ساخته می‌شود." },
+  { id: "features", title: "امکانات", hint: "امکانات لازم را انتخاب کنید. مواردی که به سرویس جدا نیاز دارند برچسب دارند." },
+  { id: "content", title: "محتوا و اطلاعات", hint: "متن‌ها و راه‌های تماس. هر فیلدی خالی بماند با متن حرفه‌ای پیش‌فرض پر می‌شود." },
+  { id, "media", title: "تصاویر", hint: "لوگو و تصاویر واقعی را بارگذاری کنید تا در سایت استفاده شوند." },
+  { id: "review", title: "بررسی و ساخت", hint: "خلاصه را ببینید، قالب پیشنهادی را تأیید کنید و سایت را بسازید." }
+];
 
 export function wizardPage() {
   const percent = Math.round(((S.step + 1) / STEPS.length) * 100);
