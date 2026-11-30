@@ -13,7 +13,7 @@ export function accountView() {
     <div class="studio-head">
       <span class="eyebrow">حساب کاربری</span>
       <h1>پروفایل ${esc(user.firstName)}</h1>
-      <p class="intro">اطلاعات حساب شما روی همین مرورگر ذخیره شده است؛ با شمارهٔ موبایل خود می‌توانید دوباره وارد شوید.</p>
+      <p class="intro">پروفایل، پروژه‌ها و سایت‌های ساخته‌شدهٔ شما.</p>
     </div>
     <div class="profile-grid">
       <section class="panel profile-card">
@@ -34,8 +34,6 @@ export function accountView() {
         <h2>تنظیمات</h2>
         <div class="setting-row"><div><b>اندازهٔ متن</b><small class="note">متن سایت را بزرگ‌تر یا کوچک‌تر کنید.</small></div>
           <button class="button outline sm" data-do="text-size" aria-label="تغییر اندازهٔ متن">A+</button></div>
-        <div class="setting-row"><div><b>وضعیت ذخیره‌سازی</b><small class="note">پروژه‌ها و حساب شما روی همین مرورگر ذخیره می‌شوند.</small></div><span class="pill soft">محلی</span></div>
-        <p class="note">اگر داده‌های مرورگر را پاک کنید، حساب محلی و پروژه‌ها هم پاک می‌شوند.</p>
       </section>
     </div>
   </div>`;
@@ -48,7 +46,7 @@ export function accountView() {
     </div>
     <div class="auth-grid">
       <section class="panel">
-        <h2>ثبت‌نام در همین مرورگر</h2>
+        <h2>ساخت حساب</h2>
         <p class="note">بار اول نام، نام خانوادگی، کد ملی و شمارهٔ موبایل را وارد کنید؛ دفعه‌های بعد فقط با شماره وارد می‌شوید.</p>
         <form data-account-form="register" class="auth-form">
           <div class="grid2">
@@ -69,7 +67,6 @@ export function accountView() {
           <button class="button primary" type="submit">ورود به حساب</button>
           <div class="alert" hidden data-account-error></div>
         </form>
-        <p class="note">حساب شما روی همین مرورگر ذخیره می‌شود. برای ذخیره روی سرور و دسترسی از همهٔ دستگاه‌ها می‌توانید بک‌اند پروژه را جداگانه اجرا کنید.</p>
       </section>
     </div>
   </div>`;

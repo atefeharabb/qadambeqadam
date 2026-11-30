@@ -9,7 +9,7 @@ import {
   palettePresets,
   pageLabel,
   featureLabel,
-  localBuild, previewUrl,
+  localBuild,
   PAGE_LIBRARY,
   FEATURE_LIBRARY,
   TEMPLATES,
@@ -22,14 +22,13 @@ import * as API from "./api.js";
 import { accountView, productsPanel } from "./profile.js";
 
 export const STEPS = [
-  { id: "subject", title: "موضوع وب‌سایت", hint: "چه نوع سایتی می‌خواهید بسازید؟ موضوع را انتخاب کنید تا قالب مناسب پیشنهاد شود." },
-  { id: "brand", title: "اطلاعات برند", hint: "نام سایت، شعار و معرفی کوتاه. این اطلاعات در همهٔ قالب‌ها استفاده می‌شوند." },
+  { id: "template", title: "انتخاب قالب", hint: "قالب سایت خود را انتخاب کنید. سوال‌های مرحله‌های بعد بر اساس همین قالب ساخته می‌شوند." },
+  { id: "details", title: "اطلاعات اصلی", hint: "این مرحله مخصوص قالب انتخابی شماست: سایت رزومه از تجربه و مهارت می‌پرسد، فروشگاه از محصولات و رستوران از منو." },
   { id: "look", title: "رنگ و ظاهر", hint: "پالت رنگی، فونت، حالت روشن یا تیره و سبک طراحی را انتخاب کنید." },
-  { id: "pages", title: "صفحه‌ها", hint: "صفحه‌هایی که سایت شما لازم دارد را انتخاب کنید. صفحه اصلی همیشه ساخته می‌شود." },
-  { id: "features", title: "امکانات", hint: "امکانات لازم را انتخاب کنید. مواردی که به سرویس جدا نیاز دارند برچسب دارند." },
-  { id: "content", title: "محتوا و اطلاعات", hint: "متن‌ها و راه‌های تماس. هر فیلدی خالی بماند با متن حرفه‌ای پیش‌فرض پر می‌شود." },
+  { id: "pages", title: "صفحه‌ها و امکانات", hint: "صفحه‌های سایت را انتخاب کنید و امکانات لازم را روشن کنید." },
   { id: "media", title: "تصاویر", hint: "لوگو و تصاویر واقعی را بارگذاری کنید تا در سایت استفاده شوند." },
-  { id: "review", title: "بررسی و ساخت", hint: "خلاصه را ببینید، قالب پیشنهادی را تأیید کنید و سایت را بسازید." }
+  { id: "contact", title: "راه‌های ارتباطی", hint: "شماره، ایمیل، نشانی و شبکه‌های اجتماعی. هر فیلدی خالی بماند در سایت نمایش داده نمی‌شود." },
+  { id: "review", title: "بررسی و ساخت", hint: "خلاصه را ببینید و سایت خود را بسازید." }
 ];
 
 const stepOf = () => STEPS[S.step] || STEPS[0];
@@ -54,58 +53,336 @@ function colorField(label, key) {
     <code data-color-code="${key}">${esc(value)}</code></span></label>`;
 }
 
-function templateQuestions() {
+/* ---------------- مرحلهٔ ۱: انتخاب قالب ---------------- */
+
+function paletteVars(item) {
+  const palette = item.palette || {};
+  return `--tp:${esc(palette.primary || "#1d4ed8")};--ta:${esc(palette.accent || "#0ea5e9")};--tb:${esc(
+    palette.background || "#ffffff"
+  )};--tt:${esc(palette.text || "#111827")}`;
+}
+
+function templateThumb(item) {
+  return `<span class="tpl-mock" style="${paletteVars(item)}" aria-hidden="true">
+    <span class="tm-top"><i></i><i></i><i></i></span>
+    <span class="tm-hero"><b></b><u></u><u></u><em></em></span>
+    <span class="tm-row"><i></i><i></i><i></i></span>
+  </span>`;
+}
+
+function stepTemplate() {
+  const groups = Object.keys(TEMPLATE_CATEGORIES).map((key) => ({
+    key,
+    label: TEMPLATE_CATEGORIES[key],
+    items: TEMPLATES.filter((item) => item.category === key)
+  }));
+  return groups
+    .map(
+      (group) => `<section class="tpl-pick-group">
+      <h2>${esc(group.label)} <small>${fa(group.items.length)} قالب</small></h2>
+      <div class="tpl-pick-grid">${group.items
+        .map((item) => {
+          const active = S.templateId === item.id;
+          return `<article class="tpl-pick${active ? " active" : ""}">
+          ${templateThumb(item)}
+          <div class="tpl-pick-body">
+            <div class="tpl-pick-top"><b>${esc(item.nameFa)}</b></div>
+            <small class="tpl-en" dir="ltr">${esc(item.name)}</small>
+            <p>${esc(item.description)}</p>
+            <div class="tpl-actions">
+              <button type="button" class="button ${active ? "secondary" : "primary"} sm" data-sact="pick-template" data-value="${item.id}">${
+                active ? "قالب انتخاب‌شده" : "انتخاب این قالب"
+              }</button>
+              <button type="button" class="linkbtn" data-sact="preview-template" data-value="${item.id}">پیش‌نمایش</button>
+            </div>
+          </div>
+        </article>`;
+        })
+        .join("")}</div>
+    </section>`
+    )
+    .join("");
+}
+
+/* ---------------- مرحلهٔ ۲: سوال‌های مخصوص هر قالب ---------------- */
+
+const TEMPLATE_FORMS = {
+  "corporate-classic": {
+    nameLabel: "نام شرکت",
+    fieldLabel: "حوزهٔ فعالیت",
+    sloganLabel: "شعار شرکت",
+    shortLabel: "معرفی کوتاه شرکت",
+    aboutLabel: "دربارهٔ شرکت",
+    aboutPlaceholder: "تاریخچه، ارزش‌ها و روش کار شرکت را بنویسید…",
+    servicesLabel: "خدمات شرکت",
+    extraLabel: "افتخارات و گواهی‌ها",
+    note: "قالب شرکتی کلاسیک روی اعتماد، سابقه و خدمات شرکت تمرکز دارد."
+  },
+  "corporate-modern": {
+    nameLabel: "نام شرکت",
+    fieldLabel: "صنعت",
+    sloganLabel: "پیام اصلی",
+    shortLabel: "شرکت چه کاری انجام می‌دهد؟",
+    aboutLabel: "دربارهٔ ما",
+    servicesLabel: "راهکارها و خدمات",
+    extraLabel: "مشتریان و همکاران",
+    note: "قالب شرکتی مدرن برای معرفی سریع و روشن یک شرکت است."
+  },
+  "business-premium": {
+    nameLabel: "نام برند",
+    fieldLabel: "حوزهٔ تخصص",
+    sloganLabel: "شعار برند",
+    shortLabel: "معرفی کوتاه برند",
+    aboutLabel: "داستان برند",
+    servicesLabel: "خدمات ویژه",
+    productsLabel: "پکیج‌ها و پیشنهادها",
+    extraLabel: "رضایت مشتریان",
+    note: "قالب پریمیوم برای برندهایی است که می‌خواهند حرفه‌ای و متمایز دیده شوند."
+  },
+  "fashion-store": {
+    nameLabel: "نام فروشگاه",
+    fieldLabel: "سبک پوشاک",
+    sloganLabel: "شعار فروشگاه",
+    shortLabel: "معرفی کوتاه فروشگاه",
+    aboutLabel: "دربارهٔ فروشگاه",
+    servicesLabel: "خدمات فروشگاه",
+    servicesPlaceholder: "هر خط یک خدمت: ارسال سریع — تحویل ۲۴ ساعته",
+    productsLabel: "محصولات و کالکشن‌ها",
+    productsPlaceholder: "هر خط یک محصول: نام — توضیح کوتاه — قیمت",
+    extraLabel: "شرایط ارسال و تعویض",
+    note: "قالب فروشگاهی پوشاک روی تصاویر محصول و کالکشن‌ها کار می‌کند."
+  },
+  "electronics-store": {
+    nameLabel: "نام فروشگاه",
+    fieldLabel: "دستهٔ کالا",
+    sloganLabel: "شعار فروشگاه",
+    shortLabel: "معرفی کوتاه فروشگاه",
+    aboutLabel: "دربارهٔ فروشگاه",
+    productsLabel: "محصولات و مشخصات",
+    productsPlaceholder: "هر خط یک محصول: نام — مشخصات کوتاه — قیمت",
+    extraLabel: "گارانتی و پشتیبانی",
+    note: "قالب فروشگاه دیجیتال برای نمایش مشخصات فنی و مقایسهٔ محصولات است."
+  },
+  "beauty-store": {
+    nameLabel: "نام فروشگاه",
+    fieldLabel: "دستهٔ محصول",
+    sloganLabel: "شعار فروشگاه",
+    shortLabel: "معرفی کوتاه",
+    aboutLabel: "دربارهٔ برند",
+    productsLabel: "محصولات آرایشی",
+    productsPlaceholder: "هر خط یک محصول: نام — کاربرد — قیمت",
+    extraLabel: "اصالت کالا و ارسال",
+    note: "قالب فروشگاه زیبایی برای معرفی محصولات آرایشی و مراقبتی است."
+  },
+  "general-ecommerce": {
+    nameLabel: "نام فروشگاه",
+    fieldLabel: "دستهٔ اصلی کالا",
+    sloganLabel: "شعار فروشگاه",
+    shortLabel: "معرفی کوتاه فروشگاه",
+    aboutLabel: "دربارهٔ فروشگاه",
+    productsLabel: "محصولات",
+    productsPlaceholder: "هر خط یک محصول: نام — توضیح کوتاه — قیمت",
+    servicesLabel: "خدمات خرید",
+    extraLabel: "روش‌های پرداخت و ارسال",
+    note: "قالب فروشگاهی عمومی برای هر نوع کالا مناسب است."
+  },
+  "personal-portfolio": {
+    nameLabel: "نام و نام خانوادگی",
+    fieldLabel: "تخصص شما",
+    sloganLabel: "جملهٔ معرفی",
+    shortLabel: "خلاصهٔ معرفی",
+    aboutLabel: "دربارهٔ من",
+    servicesLabel: "خدمات و مهارت‌ها",
+    servicesPlaceholder: "هر خط یک مهارت: عنوان — توضیح کوتاه",
+    extraLabel: "همکاری‌ها و دستاوردها",
+    note: "قالب نمونه‌کار شخصی دربارهٔ شما، تخصص و مهارت‌هایتان می‌پرسد."
+  },
+  "creative-portfolio": {
+    nameLabel: "نام هنری یا برند",
+    fieldLabel: "زمینهٔ کاری",
+    sloganLabel: "شعار کوتاه",
+    shortLabel: "معرفی سبک کاری",
+    aboutLabel: "دربارهٔ من",
+    servicesLabel: "خدمات خلاقانه",
+    extraLabel: "جوایز و نمایشگاه‌ها",
+    note: "قالب پورتفولیو خلاق برای طراحان و هنرمندان با متن‌های کوتاه و اثرگذار است."
+  },
+  "resume-website": {
+    nameLabel: "نام و نام خانوادگی",
+    fieldLabel: "عنوان شغلی",
+    sloganLabel: "یک جملهٔ معرفی",
+    shortLabel: "خلاصهٔ رزومه",
+    aboutLabel: "سابقهٔ کاری",
+    aboutPlaceholder: "هر خط: عنوان شغل — شرکت — مدت همکاری",
+    servicesLabel: "مهارت‌ها",
+    servicesPlaceholder: "هر خط یک مهارت: عنوان — سطح یا توضیح کوتاه",
+    extraLabel: "تحصیلات، دوره‌ها و گواهی‌ها",
+    extraPlaceholder: "هر خط: مدرک یا دوره — مؤسسه — سال",
+    note: "این قالب رزومه است؛ محصول نمی‌پرسد و روی تجربهٔ کاری، مهارت و تحصیلات تمرکز دارد."
+  },
+  "education-platform": {
+    nameLabel: "نام آموزشگاه",
+    fieldLabel: "زمینهٔ آموزشی",
+    sloganLabel: "شعار آموزشگاه",
+    shortLabel: "معرفی کوتاه آموزشگاه",
+    aboutLabel: "دربارهٔ آموزشگاه",
+    servicesLabel: "دوره‌ها و کلاس‌ها",
+    servicesPlaceholder: "هر خط یک دوره: عنوان — سطح — مدت",
+    extraLabel: "شرایط ثبت‌نام و زمان‌بندی",
+    note: "قالب آموزشگاه دربارهٔ دوره‌ها، مدرسان و شرایط ثبت‌نام می‌پرسد."
+  },
+  "online-courses": {
+    nameLabel: "نام آکادمی",
+    fieldLabel: "حوزهٔ آموزش",
+    sloganLabel: "شعار آکادمی",
+    shortLabel: "معرفی کوتاه",
+    aboutLabel: "دربارهٔ آکادمی",
+    servicesLabel: "دوره‌های آنلاین",
+    servicesPlaceholder: "هر خط یک دوره: عنوان — سطح — مدت",
+    productsLabel: "پکیج‌های آموزشی",
+    extraLabel: "پشتیبانی و گواهی پایان دوره",
+    note: "قالب دورهٔ آنلاین روی ساختار دوره‌ها و پکیج‌های آموزشی تمرکز دارد."
+  },
+  "digital-agency": {
+    nameLabel: "نام آژانس",
+    fieldLabel: "تخصص آژانس",
+    sloganLabel: "شعار آژانس",
+    shortLabel: "آژانس چه کاری انجام می‌دهد؟",
+    aboutLabel: "دربارهٔ آژانس",
+    servicesLabel: "خدمات آژانس",
+    extraLabel: "پروژه‌ها و مشتریان",
+    note: "قالب آژانس دیجیتال برای معرفی خدمات، فرایند کار و نمونه پروژه‌هاست."
+  },
+  "beauty-salon": {
+    nameLabel: "نام سالن",
+    fieldLabel: "نوع سالن",
+    sloganLabel: "شعار سالن",
+    shortLabel: "معرفی کوتاه سالن",
+    aboutLabel: "دربارهٔ سالن",
+    servicesLabel: "خدمات و تعرفه‌ها",
+    servicesPlaceholder: "هر خط یک خدمت: عنوان — مدت — قیمت",
+    extraLabel: "ساعت کاری و شرایط نوبت",
+    note: "قالب سالن زیبایی دربارهٔ خدمات، تعرفه و نوبت‌دهی می‌پرسد."
+  },
+  "medical-clinic": {
+    nameLabel: "نام کلینیک",
+    fieldLabel: "تخصص پزشکی",
+    sloganLabel: "شعار کلینیک",
+    shortLabel: "معرفی کوتاه کلینیک",
+    aboutLabel: "دربارهٔ کلینیک و تیم",
+    servicesLabel: "خدمات درمانی",
+    servicesPlaceholder: "هر خط یک خدمت: عنوان — توضیح کوتاه",
+    extraLabel: "ساعت کاری و بیمه‌ها",
+    note: "قالب کلینیک دربارهٔ خدمات درمانی، پزشکان و نوبت‌دهی است."
+  },
+  "consulting-services": {
+    nameLabel: "نام مجموعه",
+    fieldLabel: "حوزهٔ مشاوره",
+    sloganLabel: "شعار مجموعه",
+    shortLabel: "معرفی کوتاه مجموعه",
+    aboutLabel: "دربارهٔ ما",
+    servicesLabel: "خدمات مشاوره",
+    extraLabel: "فرایند همکاری",
+    note: "قالب مشاوره دربارهٔ تخصص، خدمات و روش همکاری می‌پرسد."
+  },
+  "restaurant-cafe": {
+    nameLabel: "نام رستوران یا کافه",
+    fieldLabel: "نوع غذا و فضا",
+    sloganLabel: "شعار کافه",
+    shortLabel: "معرفی کوتاه",
+    aboutLabel: "دربارهٔ کافه",
+    servicesLabel: "خدمات کافه",
+    servicesPlaceholder: "هر خط یک خدمت: رزرو میز — فضای بیرون",
+    productsLabel: "منوی غذا و نوشیدنی",
+    productsPlaceholder: "هر خط یک آیتم: نام — توضیح کوتاه — قیمت",
+    extraLabel: "ساعت کاری و رزرو",
+    note: "قالب رستوران و کافه دربارهٔ منو، فضا و رزرو میز می‌پرسد."
+  },
+  "real-estate": {
+    nameLabel: "نام مشاور املاک",
+    fieldLabel: "منطقهٔ فعالیت",
+    sloganLabel: "شعار دفتر",
+    shortLabel: "معرفی کوتاه دفتر",
+    aboutLabel: "دربارهٔ ما",
+    productsLabel: "فایل‌های ملکی",
+    productsPlaceholder: "هر خط یک ملک: عنوان — متراژ و محله — قیمت",
+    servicesLabel: "خدمات املاک",
+    extraLabel: "مشاوره و بازدید",
+    note: "قالب املاک دربارهٔ فایل‌های ملکی، منطقه و خدمات مشاوره است."
+  },
+  "startup-saas": {
+    nameLabel: "نام محصول",
+    fieldLabel: "دستهٔ محصول",
+    sloganLabel: "پیام کوتاه محصول",
+    shortLabel: "محصول چه مشکلی را حل می‌کند؟",
+    aboutLabel: "داستان محصول",
+    servicesLabel: "امکانات محصول",
+    servicesPlaceholder: "هر خط یک امکان: عنوان — فایده برای کاربر",
+    extraLabel: "نسخه‌ها و شرایط اشتراک",
+    note: "قالب استارتاپ دربارهٔ مشکل، راه‌حل و امکانات محصول می‌پرسد."
+  },
+  "blog-magazine": {
+    nameLabel: "نام وبلاگ یا مجله",
+    fieldLabel: "حوزهٔ مطالب",
+    sloganLabel: "شعار مجله",
+    shortLabel: "معرفی کوتاه مجله",
+    aboutLabel: "دربارهٔ نویسنده یا تیم",
+    servicesLabel: "موضوع‌های اصلی",
+    servicesPlaceholder: "هر خط یک موضوع: عنوان — توضیح کوتاه",
+    extraLabel: "همکاری و ارسال مطلب",
+    note: "قالب وبلاگ دربارهٔ موضوع‌ها، نویسنده و سبک مطالب می‌پرسد."
+  }
+};
+
+function stepDetails() {
   const tpl = findTemplate(S.templateId);
   if (!tpl) return "";
-  const data = S.data;
-  const biz = (BUSINESS_TYPES.find((item) => item.id === data.businessType) || {}).label || "سایت";
-  const titleField = tpl.titleField || "brand.siteName";
-  const subtitleField = tpl.subtitleField || "brand.shortDesc";
-  const countLabel = tpl.countLabel || "ارذه کوتاه برند";
-  const countPlaceholder = tpl.countPlaceholder || "در دو جمله بگویید چ کاری انجام می‌دهید و چه فایده‌ای دارید.)";
-  const audienceField = tpl.audienceField || "brand.audience";
-  const audiencePlaceholder = tpl.audiencePlaceholder || "ساکنان محله، دانشجویان";
-  const goalField = tpl.goalField || "brand.goal";
-  const goalPlaceholder = tpl.goalPlaceholder || "گرفتن سفارش، رزور نوبت، معرفی نمونه‌کار";
-  const addressField = tpl.addressField || "brand.address";
-  const addressPlaceholder = tpl.addressPlaceholder || "تهرن، خیابان…";
-  return `<div class="template-case"><b>قالب به‌همین دلیل سئو می‌شود:</b> هر سایت باید متفاوت باشد.
-    <span class="tpl-tag">${esc(tpl.nameFa)}</span></div>
-  <div class="template-questions">
-    <p class="note">اکنون سایت شما ${esc(tpl.titleField || "برند")} می‌باشد. متنی که پایین می‌نویسید در همهٔ صفحات سایت قرار می‌گیرد و جای‌ن می‌ماند.</p>
-    ${field(tpl.titleField || "نام سایت", titleField, { required: true, max: 80, placeholder: tpl.titlePlaceholder || "کافهٔ باران" })}
-    ${field("نوع کسب‌وکار", "brand.brandName", { max: 80, placeholder: tpl.brandNamePlaceholder || "ا یک کافه محلی با منوی تازه و فضای آرام برای کار و مطالعه…" })}
-    ${field("شرکت / کسب‌وکار", "brand.brandName", { max: 80, placeholder: tpl.brandNamePlaceholder || "ا کافهٔ باران" })}
-    ${field("توضیح کوتاه", "brand.shortDesc", { textarea: true, rows: 3, max: 400, placeholder: countPlaceholder })}
-    <div class="grid2">
-      ${field("حوزهٔ فعالیت", "brand.field", { max: 120, placeholder: "کافه و رستوران" })}
-      ${field("مخاطبان هدف", audienceField, { max: 200, placeholder: audiencePlaceholder })}
-    </div>
-    ${field("هدف اصلی سایت", goalField, { max: 200, placeholder: goalPlaceholder })}
-    ${field("آدرس / نشانی", addressField, { max: 300, placeholder: addressPlaceholder })}
-    ${field("توضیحات تکمیلی", "content.extra", { textarea: true, rows: 3, max: 3000, placeholder: "هر نکتهٔ دیگری که باید در سایت بیاید…" })}
-  </div>
-  ${field("توضیحات تکمیلی","content.extra",{textarea:true,rows:3,max:3000,placeholder:copy.extraPlaceholder || "توضیحات دیگری که باید در سایت بیاید…"})}
-  </div>`;}
-/* ---------------- مراحل ویزارد ---------------- */
-
-function stepSubject() {
-  return `<div class="biz-grid">${BUSINESS_TYPES.map(
-    (item) => `<button type="button" class="biz-card${S.data.businessType === item.id ? " on" : ""}" data-sact="business" data-value="${item.id}">
-      <span aria-hidden="true">${item.icon}</span><b>${item.label}</b></button>`
-  ).join("")}</div>
-  ${field("دربارهٔ سایت خودتان توضیح دهید", "notes", {
-    textarea: true,
-    rows: 3,
-    max: 600,
-    placeholder: "مثلاً: یک کافه محلی با منوی تازه و فضای آرام برای کار و مطالعه…",
-    hint: "این توضیح به ما کمک می‌کند متن‌های پیش‌فرض و پیشنهاد قالب را دقیق‌تر انتخاب کنیم."
-  })}`;
+  const form = TEMPLATE_FORMS[tpl.id] || {};
+  const hasProducts =
+    !!form.productsLabel &&
+    (tpl.pages.includes("products") ||
+      tpl.layout.sections.includes("products") ||
+      tpl.layout.sections.includes("menu"));
+  const rows = [];
+  rows.push(field(form.nameLabel || "نام سایت", "brand.siteName", { required: true, max: 80, placeholder: form.namePlaceholder || "مثلاً کافهٔ باران" }));
+  if (form.fieldLabel) rows.push(field(form.fieldLabel, "brand.field", { max: 120, placeholder: form.fieldPlaceholder || "" }));
+  rows.push(field(form.sloganLabel || "شعار یا عنوان اصلی", "brand.slogan", { max: 140, placeholder: form.sloganPlaceholder || "" }));
+  rows.push(field(form.shortLabel || "معرفی کوتاه", "brand.shortDesc", { textarea: true, rows: 3, max: 400, placeholder: form.shortPlaceholder || "" }));
+  rows.push(field(form.aboutLabel || "دربارهٔ ما", "content.about", { textarea: true, rows: 4, max: 4000, placeholder: form.aboutPlaceholder || "" }));
+  if (form.servicesLabel) {
+    rows.push(
+      field(form.servicesLabel, "content.services", {
+        textarea: true,
+        rows: 4,
+        max: 4000,
+        placeholder: form.servicesPlaceholder || "هر خط یک مورد: عنوان — توضیح کوتاه"
+      })
+    );
+  }
+  if (hasProducts) {
+    rows.push(
+      field(form.productsLabel, "content.products", {
+        textarea: true,
+        rows: 4,
+        max: 4000,
+        placeholder: form.productsPlaceholder || "هر خط یک مورد: نام — توضیح کوتاه"
+      })
+    );
+  }
+  rows.push(
+    field(form.extraLabel || "نکته‌های تکمیلی", "content.extra", {
+      textarea: true,
+      rows: 3,
+      max: 3000,
+      placeholder: form.extraPlaceholder || ""
+    })
+  );
+  return `<div class="template-case"><span class="pill mint">${esc(tpl.nameFa)}</span>
+    <p class="note">${esc(form.note || "سوال‌های این مرحله مخصوص همین قالب است.")}</p></div>
+  <div class="template-questions">${rows.join("")}</div>`;
 }
 
-function stepBrand() {
-  return templateQuestions();
-}
+/* ---------------- مراحل دیگر ---------------- */
 
 function stepLook() {
   return `<div class="field"><span class="label">پالت‌های آماده</span>
@@ -158,7 +435,7 @@ function stepPages() {
         disabled ? 'aria-disabled="true"' : ""
       }>
         <span aria-hidden="true">${page.icon}</span><b>${esc(page.label)}</b>
-        ${disabled ? '<small>همیشه ساخته می‌شود</small>' : `<small>${on ? "انتخاب شده" : "افزودن"}</small>`}
+        ${disabled ? "<small>همیشه ساخته می‌شود</small>" : `<small>${on ? "انتخاب شده" : "افزودن"}</small>`}
       </button>`;
     })
     .join("")}</div>
@@ -175,37 +452,15 @@ function stepPages() {
           )
           .join("")}</ul>`
       : ""
-  }`;
-}
-
-function stepFeatures() {
-  return `<div class="choices feature-choices">${FEATURE_LIBRARY.map((item) => {
-    const on = S.data.features.includes(item.id);
-    return `<button type="button" class="choice${on ? " on" : ""}" data-pick="features" data-value="${item.id}" data-multi="1" aria-pressed="${on}">${esc(
-      item.label
-    )}${item.demo ? '<span class="tag">نیازمند سرویس</span>' : ""}</button>`;
-  }).join("")}</div>
-  <div class="tip"><b>صادقانه بدانید</b>مواردی که برچسب «نیازمند سرویس» دارند (سبد خرید، پرداخت، ثبت‌نام، رزرو واقعی، نقشهٔ تعاملی، چندزبانهٔ کامل) در نسخهٔ استاتیک به شکل رابط نمایشی ساخته می‌شوند و برای فعال‌سازی واقعی به بک‌اند، درگاه پرداخت یا سرویس جداگانه نیاز دارند. هیچ‌کدام به‌صورت واقعی فروخته نمی‌شود.</div>`;
-}
-
-function stepContent() {
-  return `${field("معرفی کسب‌وکار", "content.about", { textarea: true, rows: 4, max: 4000, placeholder: "چند جمله دربارهٔ کسب‌وکار، ارزش‌ها و روش کار…" })}
-  <div class="grid2">
-    ${field("توضیح خدمات", "content.services", { textarea: true, rows: 4, max: 4000, placeholder: "هر خط یک خدمت: عنوان — توضیح کوتاه" })}
-    ${field("توضیح محصولات", "content.products", { textarea: true, rows: 4, max: 4000, placeholder: "هر خط یک محصول: نام — توضیح کوتاه" })}
-  </div>
-  <div class="grid2">
-    ${field("شمارهٔ تماس", "content.phone", { max: 40, type: "tel", inputmode: "tel", placeholder: "۰۲۱۱۲۳۴۵۶۷۸" })}
-    ${field("ایمیل", "content.email", { max: 120, type: "email", placeholder: "info@example.com" })}
-  </div>
-  ${field("نشانی", "content.address", { max: 300, placeholder: "تهران، خیابان…" })}
-  <div class="grid2">
-    ${field("لینک اینستاگرام", "content.instagram", { max: 300, type: "url", placeholder: "https://instagram.com/…" })}
-    ${field("لینک تلگرام", "content.telegram", { max: 300, type: "url", placeholder: "https://t.me/…" })}
-  </div>
-  ${field("لینک واتساپ یا شمارهٔ واتساپ", "content.whatsapp", { max: 300, placeholder: "09121234567 یا https://wa.me/…" })}
-  ${field("اطلاعات تکمیلی", "content.extra", { textarea: true, rows: 3, max: 3000, placeholder: "هر نکتهٔ دیگری که باید در سایت بیاید…" })}
-  <div class="tip"><b>حریم خصوصی</b>شمارهٔ تماس و نشانی همان‌طور که وارد می‌کنید در سایت منتشر می‌شوند. اطلاعات حساس شخصی را وارد نکنید.</div>`;
+  }
+  <div class="field"><span class="label">امکانات سایت</span>
+    <div class="choices feature-choices">${FEATURE_LIBRARY.map((item) => {
+      const on = S.data.features.includes(item.id);
+      return `<button type="button" class="choice${on ? " on" : ""}" data-pick="features" data-value="${item.id}" data-multi="1" aria-pressed="${on}">${esc(
+        item.label
+      )}</button>`;
+    }).join("")}</div>
+  </div>`;
 }
 
 function uploadBox(slot, label, hint, multi) {
@@ -224,23 +479,33 @@ function uploadBox(slot, label, hint, multi) {
 }
 
 function stepMedia() {
-  const hasServer = API.apiMode();
   return `<div class="uploader">
-    ${uploadBox("logo", "لوگو", "PNG، JPG یا WebP — در هدر و فوتر استفاده می‌شود")}
+    ${uploadBox("logo", "لوگو", "PNG، JPG یا WebP — در هدر و فوتر")}
     ${uploadBox("hero", "تصویر اصلی صفحه", "تصویر بزرگ هدر صفحهٔ اصلی")}
-    ${uploadBox("products", "تصاویر محصولات", "حداکثر ۶ تصویر — در کارت‌های محصول", true)}
-    ${uploadBox("services", "تصاویر خدمات", "حداکثر ۶ تصویر — در کارت‌های خدمات", true)}
-    ${uploadBox("portfolio", "تصاویر نمونه‌کار", "حداکثر ۶ تصویر — در گالری", true)}
+    ${uploadBox("products", "تصاویر محصولات", "حداکثر ۶ تصویر", true)}
+    ${uploadBox("services", "تصاویر خدمات", "حداکثر ۶ تصویر", true)}
+    ${uploadBox("portfolio", "تصاویر نمونه‌کار", "حداکثر ۶ تصویر", true)}
+  </div>`;
+}
+
+function stepContact() {
+  return `<div class="grid2">
+    ${field("شمارهٔ تماس", "content.phone", { max: 40, type: "tel", inputmode: "tel", placeholder: "۰۲۱۱۲۳۴۵۶۷۸" })}
+    ${field("ایمیل", "content.email", { max: 120, type: "email", placeholder: "info@example.com" })}
   </div>
-  <div class="tip"><b>تصاویر در خروجی</b>تصاویر به‌صورت واقعی داخل فایل HTML و بستهٔ ZIP قرار می‌گیرند و بعد از دانلود هم سالم می‌مانند.${
-    hasServer ? " تصاویر در فضای ذخیره‌سازی پروژه نگه‌داری می‌شوند." : " در حالت محلی، تصاویر فقط روی همین دستگاه ذخیره می‌شوند."
-  }</div>`;
+  ${field("نشانی", "content.address", { max: 300, placeholder: "تهران، خیابان…" })}
+  <div class="grid2">
+    ${field("لینک اینستاگرام", "content.instagram", { max: 300, type: "url", placeholder: "https://instagram.com/…" })}
+    ${field("لینک تلگرام", "content.telegram", { max: 300, type: "url", placeholder: "https://t.me/…" })}
+  </div>
+  ${field("لینک واتساپ یا شمارهٔ واتساپ", "content.whatsapp", { max: 300, placeholder: "09121234567" })}`;
 }
 
 function stepReview() {
+  const tpl = findTemplate(S.templateId) || {};
   const rows = [
-    ["موضوع", 0, (BUSINESS_TYPES.find((item) => item.id === S.data.businessType) || {}).label || "—", S.data.notes || ""],
-    ["برند", 1, S.data.brand.siteName || "—", S.data.brand.slogan || S.data.brand.shortDesc || "بدون شعار"],
+    ["قالب", 0, `${tpl.nameFa || "—"}`, tpl.description || ""],
+    ["اطلاعات اصلی", 1, S.data.brand.siteName || "—", S.data.brand.slogan || S.data.brand.shortDesc || ""],
     [
       "ظاهر",
       2,
@@ -248,51 +513,34 @@ function stepReview() {
       `${S.data.design.primary} / ${S.data.design.accent}`
     ],
     ["صفحه‌ها", 3, `${fa(S.data.pages.length)} صفحه`, S.data.pages.map(pageLabel).join("، ")],
-    ["امکانات", 4, `${fa(S.data.features.length)} مورد`, S.data.features.map((id) => featureLabel(id).label).join("، ")],
-    ["محتوا", 5, S.data.content.phone || "بدون تلفن", S.data.content.email || S.data.content.instagram || "بدون راه تماس"],
+    ["امکانات", 3, `${fa(S.data.features.length)} مورد`, S.data.features.map((id) => featureLabel(id).label).join("، ")],
     [
       "تصاویر",
-      6,
+      4,
       `${fa([S.previews.logo, S.previews.hero, ...(S.previews.products || []), ...(S.previews.services || []), ...(S.previews.portfolio || [])].filter(Boolean).length)} تصویر`,
       ""
-    ]
+    ],
+    ["تماس", 5, S.data.content.phone || "بدون تلفن", S.data.content.email || S.data.content.instagram || "بدون راه تماس"]
   ];
-  const top = recommendations()[0];
   return `${rows
     .map(
       (row) => `<div class="srow"><div><b>${esc(row[0])}</b><span>${esc(row[2])}</span>${row[3] ? `<small>${esc(row[3])}</small>` : ""}</div>
       <button type="button" class="linkbtn" data-sact="step" data-value="${row[1]}">ویرایش</button></div>`
     )
     .join("")}
-  ${top ? `<div class="suggest-box"><span class="pill soft">پیشنهاد سیستم</span><b>${esc(top.nameFa)}</b><span>${esc(top.description)}</span></div>` : ""}
-  <button type="button" class="button primary big" data-sact="to-templates">ادامه: انتخاب قالب و ساخت سایت ←</button>
-  <small class="note center">اطلاعات شما خودکار ذخیره شده است؛ هر زمان می‌توانید برگردید و ویرایش کنید.</small>
   ${S.error ? `<div class="alert" role="alert"><b>${esc(S.error)}</b></div>` : ""}`;
 }
 
 function stepBody() {
   const id = stepOf().id;
-  if (id === "subject") return stepSubject();
-  if (id === "brand") return stepBrand();
+  if (id === "template") return stepTemplate();
+  if (id === "details") return stepDetails();
   if (id === "look") return stepLook();
   if (id === "pages") return stepPages();
-  if (id === "features") return stepFeatures();
-  if (id === "content") return stepContent();
   if (id === "media") return stepMedia();
+  if (id === "contact") return stepContact();
   return stepReview();
 }
-
-const STEPS = [
-  { id: "subject", title: "موضوع وب‌سایت", hint: "چه نوع سایتی می‌خواهید بسازید؟ موضوع را انتخاب کنید تا قالب مناسب پیشنهاد شود." },
-  { id: "brand", title: "اطلاعات برند", hint: "نام سایت، شعار و معرفی کوتاه. این اطلاعات در همهٔ قالب‌ها استفاده می‌شوند." },
-  { id: "look", title: "رنگ و ظاهر", hint: "پالت رنگی، فونت، حالت روشن یا تیره و سبک طراحی را انتخاب کنید." },
-  { id: "pages", title: "صفحه‌ها", hint: "صفحه‌هایی که سایت شما لازم دارد را انتخاب کنید. صفحه اصلی همیشه ساخته می‌شود." },
-  { id: "features", title: "امکانات", hint: "امکانات لازم را انتخاب کنید. مواردی که به سرویس جدا نیاز دارند برچسب دارند." },
-  { id: "content", title: "محتوا و اطلاعات", hint: "متن‌ها و راه‌های تماس. هر فیلدی خالی بماند با متن حرفه‌ای پیش‌فرض پر می‌شود." },
-  { id, "media", title: "تصاویر", hint: "لوگو و تصاویر واقعی را بارگذاری کنید تا در سایت استفاده شوند." },
-  { id: "review", title: "بررسی و ساخت", hint: "خلاصه را ببینید، قالب پیشنهادی را تأیید کنید و سایت را بسازید." }
-];
-
 export function wizardPage() {
   const percent = Math.round(((S.step + 1) / STEPS.length) * 100);
   const dots = STEPS.map((step, index) => {
@@ -311,16 +559,15 @@ export function wizardPage() {
     <div class="wizard-progress" role="progressbar" aria-valuemin="1" aria-valuemax="${STEPS.length}" aria-valuenow="${S.step + 1}">
       <div class="wbar"><i style="width:${percent}%"></i></div>
       <div class="wdots">${dots}</div>
-      <small class="note">مرحلهٔ ${fa(S.step + 1)} از ${fa(STEPS.length)} · ${fa(percent)}٪ — <span data-autosave>${S.lastSaved ? "ذخیره شده" : "ذخیرهٔ خودکار فعال"}</span></small>
+      <small class="note">مرحلهٔ ${fa(S.step + 1)} از ${fa(STEPS.length)} · ${fa(percent)}٪</small>
     </div>
     <form class="wizard-card" data-wizard autocomplete="off" novalidate>${stepBody()}</form>
     <div class="wizard-foot">
       <button type="button" class="button outline" data-sact="prev"${S.step === 0 ? " disabled" : ""}>مرحلهٔ قبل</button>
-      <span class="autosave">${API.apiMode() ? (API.getAuth().user ? (API.isGuest() ? "حالت مهمان" : "حساب متصل") : "حساب: مهمان خودکار") : "حالت محلی"}</span>
       ${
         S.step < STEPS.length - 1
           ? '<button type="button" class="button primary" data-sact="next">مرحلهٔ بعد ←</button>'
-          : '<button type="button" class="button primary" data-sact="to-templates">انتخاب قالب و ساخت ←</button>'
+          : '<button type="button" class="button primary" data-sact="build-site">ساخت سایت ←</button>'
       }
     </div>
     ${S.error ? `<div class="alert" role="alert"><b>${esc(S.error)}</b></div>` : ""}
@@ -338,7 +585,7 @@ function templateCard(item, options = {}) {
   const active = S.templateId === item.id;
   const recommended = options.recommended;
   return `<article class="tpl-card${active ? " active" : ""}">
-    <div class="tpl-thumb-wrap"><iframe class="tpl-thumb" data-thumb="${item.id}" title="پیش‌نمایش ${esc(item.nameFa)}" sandbox="allow-scripts allow-forms allow-popups" loading="lazy" src="${esc(previewUrl(templatePreview(item.id)))}"></iframe>
+    <div class="tpl-thumb-wrap"><iframe class="tpl-thumb" data-thumb="${item.id}" title="پیش‌نمایش ${esc(item.nameFa)}" sandbox="allow-scripts allow-forms allow-popups" loading="lazy"></iframe>
       ${recommended ? `<span class="tpl-score">${fa(item.score)} امتیاز</span>` : ""}
       <button type="button" class="tpl-zoom" data-sact="preview-template" data-value="${item.id}">مشاهدهٔ پیش‌نمایش</button>
     </div>
@@ -372,10 +619,10 @@ export function templatesPage() {
     <div class="studio-head">
       <span class="eyebrow">مرحلهٔ قالب</span>
       <h1>قالب مناسب وب‌سایت شما</h1>
-      <p class="intro">بر اساس موضوع، صفحه‌ها، امکانات و سبک طراحی، این سه قالب بیشترین امتیاز را گرفتند. انتخاب نهایی با شماست و اطلاعات فرم با تغییر قالب پاک نمی‌شود.</p>
+      <p class="intro">این سه قالب با فرم شما هم‌خوانی بیشتری دارند. پیش‌نمایش هر قالب را ببینید و قالب دلخواه را انتخاب کنید.</p>
     </div>
     <section class="tpl-recommended">
-      <div class="section-head"><div><h2>پیشنهاد قدم‌به‌قدم</h2><p>امتیازدهی داخلی: موضوع ۴۰، امکانات ۳۰، صفحه‌ها ۲۰، سبک طراحی ۱۰.</p></div><span class="pill mint">۳ قالب برتر</span></div>
+      <div class="section-head"><div><h2>پیشنهاد قدم‌به‌قدم</h2></div><span class="pill mint">۳ قالب برتر</span></div>
       <div class="tpl-grid">${recs.map((item) => templateCard({ ...item, categoryLabel: item.categoryLabel }, { recommended: true })).join("")}</div>
     </section>
     <section>
@@ -392,10 +639,6 @@ export function templatesPage() {
         )
         .join("")}
     </section>
-    <div class="wizard-foot">
-      <button type="button" class="button outline" data-page="build">← بازگشت به فرم</button>
-      <button type="button" class="button primary" data-sact="choose-template" data-value="${esc(S.templateId)}">ساخت سایت با قالب ${esc((findTemplate(S.templateId) || {}).nameFa || "")}</button>
-    </div>
   </div>`;
 }
 
@@ -419,7 +662,7 @@ export function resultPage() {
           <span class="pill soft">نسخهٔ ${fa(result.version)}</span>
           <span class="pill soft">قالب ${esc(result.template?.nameFa || result.template?.name || "")}</span>
           ${pages ? `<span class="pill soft">${esc(pages)}</span>` : ""}
-          <span class="pill ${API.apiMode() ? "mint" : "soft"}">${API.apiMode() ? "ذخیره‌شده در حساب" : "حالت محلی"}</span>
+          
         </div>
       </div>
       <div class="resultactions">
@@ -445,7 +688,7 @@ export function resultPage() {
         </div>
       </div>
       <div class="preview-frame ${esc(S.device)}">
-        <iframe title="پیش‌نمایش سایت" sandbox="allow-scripts allow-forms allow-popups allow-modals allow-popups-to-escape-sandbox allow-same-origin" referrerpolicy="no-referrer" src="${esc(previewUrl(result.preview || ""))}"></iframe>
+        <iframe title="پیش‌نمایش سایت" sandbox="allow-scripts allow-forms allow-popups allow-modals allow-popups-to-escape-sandbox allow-same-origin" referrerpolicy="no-referrer" srcdoc="${esc(result.preview || "")}"></iframe>
       </div>
     </div>
     <div class="result-grid">
@@ -466,11 +709,6 @@ export function resultPage() {
           <button class="button outline" data-page="publish">انتشار رایگان با GitHub Pages</button>
           <button class="button outline" data-page="hosting">خرید هاست و دامنه</button>
         </div>
-        ${
-          (result.warnings || []).length
-            ? `<h2>یادداشت‌های صداقتی</h2><ul class="plainlist">${result.warnings.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>`
-            : ""
-        }
         ${(result.pages || []).length ? `<h2>صفحه‌های ساخته‌شده</h2><ul class="plainlist">${result.pages
           .map((page) => `<li>${esc(page.title || page.file)}</li>`)
           .join("")}</ul>` : ""}
@@ -597,7 +835,7 @@ export function editorPage() {
         <section class="panel">
           <h2>نسخه‌ها</h2>
           <div data-versions class="versions"><p class="note">${
-            API.apiMode() ? (S.projectId ? "برای دیدن نسخه‌ها روی «ذخیره تغییرات» بزنید یا صفحه را تازه کنید." : "هنوز نسخه‌ای ذخیره نشده است.") : "در حالت محلی، هر ساخت یک نسخهٔ جدید در مرورگر ذخیره می‌شود."
+            API.apiMode() ? (S.projectId ? "برای دیدن نسخه‌ها روی «ذخیره تغییرات» بزنید یا صفحه را تازه کنید." : "هنوز نسخه‌ای ذخیره نشده است.") : "هر ساخت یک نسخهٔ جدید ذخیره می‌کند."
           }</p></div>
         </section>
       </div>
@@ -644,11 +882,11 @@ export function projectsPage(localRows, apiRows) {
     <div class="studio-head">
       <span class="eyebrow">تاریخچهٔ پروژه‌ها</span>
       <h1>پروژه‌های من</h1>
-      <p class="intro">${mode ? "پروژه‌ها در حساب شما ذخیره می‌شوند و از هر دستگاهی قابل باز کردن هستند." : "در حالت محلی، پروژه‌ها فقط در همین مرورگر ذخیره می‌شوند."}</p>
+      <p class="intro">${mode ? "پروژه‌ها در حساب شما ذخیره می‌شوند و از هر دستگاهی قابل باز کردن هستند." : "پروژه‌های ساخته‌شده در این دستگاه."}</p>
     </div>
     <div class="projects-toolbar">
       <button class="button primary" data-sact="new-site">ساخت سایت جدید</button>
-      ${mode ? `<span class="pill soft">${API.getAuth().user ? esc(API.getAuth().user.email) : "مهمان"}</span>` : '<span class="pill soft">حالت محلی</span>'}
+      ${mode && API.getAuth().user ? `<span class="pill soft">${esc(API.getAuth().user.phone)}</span>` : ""}
     </div>
     ${
       rows.length

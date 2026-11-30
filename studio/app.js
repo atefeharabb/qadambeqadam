@@ -24,13 +24,12 @@ import {
   openPreviewTab,
   applyPalette,
   palettePresets,
-  previewUrl,
   templatePreview,
   localBuild,
   localHistory,
   userHistory,
   compressImage,
-  CSS
+  applyTemplate
 } from "./state.js";
 import * as P from "./pages.js";
 import { findTemplate } from "../engine/catalog.js";
@@ -130,7 +129,7 @@ function afterRender() {
     paintLivePreview();
     loadVersions();
     document.querySelectorAll("[data-live-preview]").forEach((frame) => {
-      frame.src = previewUrl(P.livePreviewHtml());
+      frame.srcdoc = P.livePreviewHtml();
     });
   }
   if (current === "account") syncAvatar();
@@ -141,20 +140,33 @@ function afterRender() {
 
 function mountThumbnails() {
   const frames = [...document.querySelectorAll("[data-thumb]")];
+  const queue = [];
+  let pumping = false;
   const mount = (frame) => {
     if (frame.dataset.mounted === "1") return;
     frame.dataset.mounted = "1";
     try {
       const site = localBuild(frame.getAttribute("data-thumb"));
-      const url = URL.createObjectURL(new Blob([site.singleHtml], { type: "text/html;charset=utf-8" }));
-      thumbUrls.push(url);
-      frame.setAttribute("src", url);
+      frame.srcdoc = site.singleHtml;
     } catch (error) {
       /* پیش‌نمایش یک قالب خراب، بقیه را متوقف نمی‌کند */
     }
   };
+  /* پیش‌نمایش‌ها یکی‌یکی ساخته می‌شوند تا صفحه (خصوصاً در موبایل) قفل نشود */
+  const pump = () => {
+    if (pumping) return;
+    const frame = queue.shift();
+    if (!frame) return;
+    pumping = true;
+    mount(frame);
+    setTimeout(() => {
+      pumping = false;
+      pump();
+    }, 140);
+  };
   if (!("IntersectionObserver" in window)) {
-    frames.forEach(mount);
+    frames.forEach((frame) => queue.push(frame));
+    pump();
     return;
   }
   const observer = new IntersectionObserver(
@@ -162,10 +174,11 @@ function mountThumbnails() {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
         observer.unobserve(entry.target);
-        requestAnimationFrame(() => mount(entry.target));
+        queue.push(entry.target);
+        pump();
       });
     },
-    { rootMargin: "320px 0px" }
+    { rootMargin: "180px 0px" }
   );
   frames.forEach((frame) => observer.observe(frame));
 }
@@ -173,18 +186,39 @@ function mountThumbnails() {
 function paintLivePreview() {
   const frame = document.querySelector("[data-live-preview]");
   if (!frame) return;
-  frame.src = previewUrl(P.livePreviewHtml());
+  frame.srcdoc = P.livePreviewHtml();
+}
+
+function escapeAttr(value) {
+  return String(value).replace(/["\\]/g, "\\$&");
 }
 
 function focusFieldAfterRender() {
-  const current = document.activeElement;
-  if (current && current.tagName === "INPUT" && !current.disabled && !current.readOnly && current.offsetParent) {
-    const path = current.getAttribute && current.getAttribute("data-sfield");
+  const active = document.activeElement;
+  if (active && active.tagName === "INPUT" && !active.disabled && !active.readOnly && active.offsetParent) {
+    const path = active.getAttribute && active.getAttribute("data-sfield");
     if (path) {
-      const same = document.querySelector(`[data-sfield="${CSS.escape(path)}"]`);
+      const same = document.querySelector(`[data-sfield="${escapeAttr(path)}"]`);
       if (same) same.focus({ preventScroll: true });
     }
   }
+}
+
+/* بعد از رفتن به مرحلهٔ بعد، کاربر را به بالای همان مرحله می‌بریم (خصوصاً در موبایل) */
+function scrollToStep() {
+  const target = document.querySelector(".studio-head") || main.firstElementChild;
+  if (!target) return;
+  const top = Math.max(0, target.getBoundingClientRect().top + window.scrollY - 8);
+  try {
+    window.scrollTo({ top, behavior: "smooth" });
+  } catch (error) {
+    window.scrollTo(0, top);
+  }
+  /* اگر مرورگر اسکرول نرم را اعمال نکرد، مستقیم به بالای مرحله می‌رویم */
+  setTimeout(() => {
+    const scroller = document.scrollingElement || document.documentElement;
+    if (scroller && Math.abs(scroller.scrollTop - top) > 40) scroller.scrollTop = top;
+  }, 500);
 }
 
 function scheduleLivePreview() {
@@ -296,9 +330,46 @@ async function onAction(element) {
     return;
   }
   if (act === "step") {
-    S.step = Math.min(7, Math.max(0, Number(value) || 0));
+    S.step = Math.max(0, Math.min(P.STEPS.length - 1, Number(value) || 0));
+    S.error = "";
     saveState(true);
     render("build");
+    scrollToStep();
+    return;
+  }
+  if (act === "pick-template") {
+    const info = findTemplate(value);
+    if (!info) return;
+    applyTemplate(info.id);
+    S.error = "";
+    S.step = Math.max(S.step, 1);
+    saveState(true);
+    render("build");
+    scrollToStep();
+    return;
+  }
+  if (act === "build-site") {
+    for (let i = 0; i < P.STEPS.length - 1; i += 1) {
+      const error = validateStep(i);
+      if (error) {
+        S.step = i;
+        saveState(true);
+        render("build");
+        scrollToStep();
+        ping(error);
+        return;
+      }
+    }
+    S.error = "";
+    element.setAttribute("disabled", "true");
+    await run(async () => {
+      if (API.apiMode()) {
+        await API.ensureSession();
+        await saveProject();
+      }
+      await generateWebsite();
+      go("result");
+    }, "سایت ساخته شد.");
     return;
   }
   if (act === "next") {
@@ -306,13 +377,15 @@ async function onAction(element) {
     if (error) {
       S.error = error;
       render("build");
+      scrollToStep();
       ping(error);
       return;
     }
     S.error = "";
-    S.step = Math.min(7, S.step + 1);
+    S.step = Math.min(P.STEPS.length - 1, S.step + 1);
     saveState(true);
     render("build");
+    scrollToStep();
     return;
   }
   if (act === "prev") {
@@ -320,23 +393,7 @@ async function onAction(element) {
     S.step = Math.max(0, S.step - 1);
     saveState(true);
     render("build");
-    return;
-  }
-  if (act === "to-templates") {
-    for (let i = 0; i <= 6; i += 1) {
-      const error = validateStep(i);
-      if (error) {
-        S.step = i;
-        saveState(true);
-        render("build");
-        ping(error);
-        return;
-      }
-    }
-    const top = P.recommendTop ? P.recommendTop() : null;
-    if (top) S.templateId = top;
-    saveState(true);
-    go("templates");
+    scrollToStep();
     return;
   }
   if (act === "filter-templates") {
@@ -350,10 +407,9 @@ async function onAction(element) {
   }
   if (act === "choose-template") {
     closeModal();
-    const chosen = findTemplate(value) ? value : S.templateId;
-    S.templateId = chosen;
-    const layout = findTemplate(chosen).layout.sections;
-    if (!Array.isArray(S.data.sections) || !S.data.sections.length) S.data.sections = layout.slice();
+    const info = findTemplate(value);
+    if (!info) return;
+    applyTemplate(info.id);
     saveState(true);
     element.setAttribute("disabled", "true");
     await run(async () => {
@@ -666,7 +722,7 @@ async function openTemplateModal(templateId) {
   </div>`;
   document.body.appendChild(modalEl);
   const frame = modalEl.querySelector("iframe");
-  frame.src = previewUrl(await templatePreview(templateId));
+  frame.srcdoc = await templatePreview(templateId);
 }
 
 function closeModal() {
@@ -680,6 +736,7 @@ window.QadamStudio = { pages: PAGES, render, state: S };
 window.QadamAI = { pages: PAGES, render, config: API.CFG };
 
 try {
+  loadState();
   const boot = JSON.parse(localStorage.getItem("qadam-v2") || "{}").page;
   if (!currentUser()) go("account");
   else if (boot && (PAGES.indexOf(boot) !== -1 || document.getElementById("main"))) render(PAGES.indexOf(boot) !== -1 ? boot : "build");

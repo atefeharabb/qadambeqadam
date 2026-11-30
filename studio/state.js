@@ -93,7 +93,7 @@ export function loadState() {
     if (!raw) return;
     const saved = JSON.parse(raw);
     if (!saved || typeof saved !== "object") return;
-    S.step = Math.min(7, Math.max(0, Number(saved.step) || 0));
+    S.step = Math.min(6, Math.max(0, Number(saved.step) || 0));
     S.templateId = findTemplate(saved.templateId) ? saved.templateId : S.templateId;
     S.projectId = typeof saved.projectId === "string" ? saved.projectId : "";
     S.data = Object.assign(blankData(), saved.data || {});
@@ -182,6 +182,26 @@ export function setSections(list) {
   saveState();
 }
 
+/* انتخاب قالب: موضوع، صفحه‌ها، امکانات، بخش‌ها و پالت قالب روی فرم اعمال می‌شود */
+export function applyTemplate(templateId) {
+  const tpl = findTemplate(templateId);
+  if (!tpl) return;
+  S.templateId = tpl.id;
+  S.data.businessType = (tpl.businessTypes && tpl.businessTypes[0]) || S.data.businessType;
+  S.data.pages = ["home", ...(tpl.pages || []).filter((id) => id !== "home")];
+  S.data.features = (tpl.features || []).slice();
+  S.data.sections = (tpl.layout.sections || []).slice();
+  const palette = tpl.palette || {};
+  if (palette.primary) {
+    S.data.design.primary = palette.primary;
+    S.data.design.accent = palette.accent || S.data.design.accent;
+    S.data.design.background = palette.background || S.data.design.background;
+    S.data.design.text = palette.text || S.data.design.text;
+  }
+  if (tpl.styles && tpl.styles[0]) S.data.design.style = tpl.styles[0];
+  saveState(true);
+}
+
 export function localImages() {
   return {
     logo: S.previews.logo || "",
@@ -242,9 +262,6 @@ export function validateStep(step) {
     if (!String(d.brand.siteName).trim() || String(d.brand.siteName).trim().length < 2) {
       return "نام سایت را وارد کنید (حداقل ۲ حرف).";
     }
-  }
-  if (step === 3) {
-    if (!d.pages.includes("home")) return "صفحه اصلی همیشه ساخته می‌شود؛ حداقل یک صفحه دیگر انتخاب کنید.";
   }
   if (step === 5) {
     if (d.content.email && !/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(d.content.email)) {

@@ -561,6 +561,7 @@ function articlePage(ctx) {
     ${paragraphs(post.text + "\n\n" + (ctx.content.about || ""), 6)}
     <a class="btn btn-ghost" href="${esc(ctx.href("blog"))}">بازگشت به وبلاگ</a>
   </div></section>`;
+}
 
 function customPage(ctx) {
   const page = ctx.customPage || { title: "صفحه اختصاصی" };

@@ -108,6 +108,24 @@ function projectProducts(input) {
     }));
 }
 
+/* هر خط از متن کاربر یک آیتم است: «عنوان — توضیح» یا «عنوان: توضیح» */
+function parseLines(text, limit = 8) {
+  return String(text || "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, limit)
+    .map((line) => {
+      const parts = line
+        .split(/\s+[—–-]\s+|\s*[:：]\s*/)
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const first = parts.shift() || line;
+      const rest = parts.join(" — ");
+      return { title: first, name: first, text: rest, desc: rest, price: "", tag: "" };
+    });
+}
+
 export function normalizeProject(project) {
   const raw = project || {};
   const data = raw.data || raw.projectData || raw;
@@ -122,6 +140,22 @@ export function normalizeProject(project) {
   const features = normalizeFeatures(data.features);
   const design = normalizeDesign(data.design || {}, template);
   const businessLabel = (BUSINESS_TYPES.find((item) => item.id === businessType) || {}).label || "سایت";
+
+  /* متن‌های نوشته‌شده در ویزارد جای متن‌های پیش‌فرض را می‌گیرند */
+  const customCopy = { ...(data.copy || {}) };
+  const aboutText = String(content.about || "").trim();
+  if (aboutText && !customCopy.about) customCopy.about = aboutText;
+  const serviceRows = parseLines(content.services);
+  const productRows = parseLines(content.products);
+  if (serviceRows.length && !customCopy.services) customCopy.services = serviceRows;
+  if (productRows.length && !customCopy.products) customCopy.products = productRows;
+  const copy = mergeCopy(defaultCopy(businessType), customCopy);
+  if (productRows.length && copy.menu && Array.isArray(copy.menu.items)) {
+    copy.menu.items = productRows.map((row) => ({ name: row.name, desc: row.text, price: row.price }));
+  }
+  if (serviceRows.length && !sectionKeys.includes("services") && copy.features && Array.isArray(copy.features.items)) {
+    copy.features.items = serviceRows.map((row) => ({ icon: "◆", title: row.title, text: row.text }));
+  }
 
   return {
     id: raw.id || "",
@@ -157,7 +191,7 @@ export function normalizeProject(project) {
       whatsapp: String(content.whatsapp || "").trim().slice(0, 300),
       extra: String(content.extra || "").trim().slice(0, 3000)
     },
-    copy: mergeCopy(defaultCopy(businessType), data.copy || {}),
+    copy,
     images: collectImages(data.images || raw.images)
   };
 }
