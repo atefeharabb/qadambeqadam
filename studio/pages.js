@@ -341,7 +341,7 @@ function templateCard(item, options = {}) {
     <div class="tpl-thumb-wrap"><iframe class="tpl-thumb" data-thumb="${item.id}" title="پیش‌نمایش ${esc(item.nameFa)}" sandbox="allow-scripts allow-forms allow-popups" loading="lazy" src="${esc(previewUrl(templatePreview(item.id)))}"></iframe>
       ${recommended ? `<span class="tpl-score">${fa(item.score)} امتیاز</span>` : ""}
       <button type="button" class="tpl-zoom" data-sact="preview-template" data-value="${item.id}">مشاهدهٔ پیش‌نمایش</button>
-    </div>`;
+    </div>
     <div class="tpl-meta">
       <div class="tpl-titlerow"><b>${esc(item.nameFa)}</b><span class="pill soft">${esc(TEMPLATE_CATEGORIES[item.category] || item.category)}</span></div>
       <small class="tpl-en" dir="ltr">${esc(item.name)}</small>
