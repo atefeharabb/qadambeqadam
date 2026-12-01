@@ -5,21 +5,42 @@ export const SITE_SCRIPT = `(function () {
   "use strict";
   var doc = document;
 
-  /* منوی موبایل */
-  var toggle = doc.querySelector("[data-menu-toggle]");
-  var nav = doc.querySelector(".site-nav");
-  if (toggle && nav) {
-    toggle.addEventListener("click", function () {
-      var open = nav.classList.toggle("open");
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-      doc.body.classList.toggle("nav-open", open);
+  /* منوی موبایل — drawer */
+  var menuToggle = doc.querySelector("[data-menu-toggle]");
+  var drawer = doc.querySelector("[data-nav-drawer]");
+  function openDrawer() {
+    if (!drawer) return;
+    drawer.hidden = false;
+    requestAnimationFrame(function () { drawer.classList.add("open"); });
+    if (menuToggle) menuToggle.setAttribute("aria-expanded", "true");
+    doc.body.classList.add("nav-open");
+    var first = drawer.querySelector(".nav-close, .nav-list a");
+    if (first) try { first.focus(); } catch (e) {}
+  }
+  function closeDrawer() {
+    if (!drawer) return;
+    drawer.classList.remove("open");
+    if (menuToggle) menuToggle.setAttribute("aria-expanded", "false");
+    doc.body.classList.remove("nav-open");
+    setTimeout(function () { if (drawer && !drawer.classList.contains("open")) drawer.hidden = true; }, 300);
+    if (menuToggle) try { menuToggle.focus(); } catch (e) {}
+  }
+  if (menuToggle) {
+    menuToggle.addEventListener("click", function () {
+      if (drawer && drawer.classList.contains("open")) closeDrawer();
+      else openDrawer();
     });
-    nav.addEventListener("click", function (event) {
-      if (event.target.tagName === "A") {
-        nav.classList.remove("open");
-        toggle.setAttribute("aria-expanded", "false");
-        doc.body.classList.remove("nav-open");
-      }
+  }
+  if (drawer) {
+    drawer.addEventListener("click", function (event) {
+      if (event.target.closest("[data-nav-close]")) { closeDrawer(); return; }
+      if (event.target.closest(".nav-list a")) { closeDrawer(); }
+    });
+    doc.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && drawer.classList.contains("open")) closeDrawer();
+    });
+    window.addEventListener("resize", function () {
+      if (window.innerWidth >= 700 && drawer.classList.contains("open")) closeDrawer();
     });
   }
 

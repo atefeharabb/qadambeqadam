@@ -4,6 +4,10 @@ import { esc, paragraphs, safeUrl, telHref, waHref, faNumber } from "./util.js";
 
 const ICON_FALLBACK = "◆";
 
+const ICON_SUN = `<svg class="ico ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`;
+const ICON_MOON = `<svg class="ico ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`;
+const ICON_BAG = `<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>`;
+
 export function brandName(ctx) {
   return ctx.brand.siteName || ctx.brand.brandName || "سایت من";
 }
@@ -44,28 +48,56 @@ function searchBox(ctx, placeholder = "جستجو…") {
   </form>`;
 }
 
+function mobileDrawer(ctx) {
+  const cta = headerCta(ctx);
+  const phone = ctx.content.phone;
+  return `<div class="nav-drawer" data-nav-drawer hidden>
+    <div class="nav-scrim" data-nav-close></div>
+    <aside class="nav-panel" id="site-nav-drawer" aria-label="منوی موبایل" role="dialog" aria-modal="true">
+      <div class="nav-panel-head">
+        <div class="brand">${logoMark(ctx)}<span class="brand-text"><b>${esc(brandName(ctx))}</b><small>${esc(
+    ctx.brand.slogan || ctx.brand.shortDesc || ctx.brand.field || ""
+  )}</small></span></div>
+        <button class="nav-close" type="button" data-nav-close aria-label="بستن منو"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <nav class="nav-list" aria-label="منوی اصلی">
+        ${ctx.nav
+          .map(
+            (item) =>
+              `<a href="${esc(item.href)}"${item.page === ctx.currentPage ? ' aria-current="page"' : ""}>${esc(item.label)}</a>`
+          )
+          .join("")}
+      </nav>
+      <div class="nav-panel-foot">
+        ${phone ? `<a class="nav-phone" href="${esc(telHref(phone) || "#")}" dir="ltr">${esc(phone)}</a>` : ""}
+        ${cta ? `<div class="nav-cta">${cta}</div>` : ""}
+      </div>
+    </aside>
+  </div>`;
+}
+
 export function renderHeader(ctx) {
   const variant = ctx.t.layout.header;
   const brand = `<a class="brand" href="${esc(ctx.href("home"))}" aria-label="${esc(brandName(ctx))}">
       ${logoMark(ctx)}<span class="brand-text"><b>${esc(brandName(ctx))}</b><small>${esc(
     ctx.brand.slogan || ctx.brand.shortDesc || ctx.brand.field || ""
   )}</small></span></a>`;
-  const menuBtn = `<button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-nav" aria-label="باز کردن منو"><span></span><span></span><span></span></button>`;
+  const menuBtn = `<button class="menu-toggle" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-nav-drawer" aria-label="باز کردن منو"><span></span><span></span><span></span></button>`;
 
   if (variant === "centered") {
     return `<header class="site-head head-centered">
-      <div class="head-top">${brand}${headerCta(ctx)}</div>
-      <div class="head-nav" id="site-nav">${navLinks(ctx)}${menuBtn}</div>
-    </header>`;
+      <div class="head-top">${brand}<div class="head-top-actions">${headerCta(ctx)}${menuBtn}</div></div>
+      <div class="head-nav" id="site-nav">${navLinks(ctx)}</div>
+    </header>${mobileDrawer(ctx)}`;
   }
   if (variant === "minimal") {
     return `<header class="site-head head-minimal"><div class="wrap">${brand}${navLinks(ctx, "desk-only")}${
       searchBox(ctx) || headerCta(ctx)
-    }${menuBtn}</div></header>`;
+    }${menuBtn}</div></header>${mobileDrawer(ctx)}`;
   }
   if (variant === "pill") {
     return `<header class="site-head head-pill"><div class="wrap head-pill-in">
-      ${brand}${navLinks(ctx)}${searchBox(ctx)}${headerCta(ctx)}${menuBtn}</div></header>`;
+      ${brand}${navLinks(ctx)}${searchBox(ctx)}${headerCta(ctx)}${menuBtn}</div></header>${mobileDrawer(ctx)}`;
   }
   if (variant === "topbar") {
     const phone = ctx.content.phone;
@@ -76,12 +108,12 @@ export function renderHeader(ctx) {
         phone ? `<a href="${esc(telHref(phone) || "#")}">${esc(phone)}</a>` : ""
       }${ctx.content.email ? `<a href="mailto:${esc(ctx.content.email)}">${esc(ctx.content.email)}</a>` : ""}</span></div></div>
       <div class="wrap head-row">${brand}${navLinks(ctx)}${menuBtn}</div>
-    </header>`;
+    </header>${mobileDrawer(ctx)}`;
   }
   /* split */
   return `<header class="site-head head-split"><div class="wrap">${brand}${navLinks(ctx, "desk-only")}${menuBtn}${
     searchBox(ctx) || headerCta(ctx)
-  }</div></header>`;
+  }</div></header>${mobileDrawer(ctx)}`;
 }
 
 export function renderFooter(ctx) {
@@ -643,7 +675,7 @@ ${renderHeader(ctx)}
 <main id="main">${body}</main>
 ${renderFooter(ctx)}
 ${ctx.hasFeature("cart") ? cartMarkup(ctx) : ""}
-${ctx.hasFeature("dark-mode") ? `<button class="theme-toggle" type="button" data-theme-toggle aria-label="تغییر حالت روشن و تاریک">◐</button>` : ""}
+${ctx.hasFeature("dark-mode") ? `<button class="theme-toggle" type="button" data-theme-toggle aria-label="تغییر حالت روشن و تاریک">${ICON_SUN}${ICON_MOON}</button>` : ""}
 ${script}
 </body>
 </html>`;
@@ -653,7 +685,7 @@ function cartMarkup(ctx) {
   return `<div class="cart-panel" data-cart-panel hidden><div class="cart-head"><b>سبد خرید</b><button type="button" data-cart-close aria-label="بستن">×</button></div>
     <ul data-cart-list></ul><p class="demo-note">سبد خرید نمایشی است؛ پرداخت به درگاه نیاز دارد.</p>
     <button class="btn btn-primary" type="button" data-cart-checkout>ادامهٔ خرید</button></div>
-    <button class="cart-fab" type="button" data-cart-open aria-label="سبد خرید">🛒 <span data-cart-count>۰</span></button>`;
+    <button class="cart-fab" type="button" data-cart-open aria-label="سبد خرید">${ICON_BAG}<span class="cart-count" data-cart-count>۰</span></button>`;
 }
 
 export function creditFooter(ctx) {

@@ -47,10 +47,13 @@ function field(label, path, options = {}) {
 }
 
 function colorField(label, key) {
-  const value = S.data.design[key] || "#ffffff";
-  return `<label class="field color-field"><span class="label">${esc(label)}</span>
+  const raw = S.data.design[key] || "";
+  const value = /^#[0-9a-f]{3,6}$/i.test(raw) ? raw : "#ffffff";
+  const auto = !raw;
+  return `<label class="field color-field"><span class="label">${esc(label)}${auto ? " (خودکار)" : ""}</span>
     <span class="colorrow"><input type="color" data-sfield="design.${key}" data-color-out="${key}" value="${esc(value)}">
-    <code data-color-code="${key}">${esc(value)}</code></span></label>`;
+    <code data-color-code="${key}">${esc(auto ? "خودکار" : value)}</code>
+    <button type="button" class="linkbtn" data-sact="auto-color" data-value="${key}">خودکار</button></span></label>`;
 }
 
 /* ---------------- مرحلهٔ ۱: انتخاب قالب ---------------- */
@@ -393,7 +396,10 @@ function stepLook() {
     ${colorField("رنگ مکمل", "accent")}
     ${colorField("رنگ پس‌زمینه", "background")}
     ${colorField("رنگ متن", "text")}
+    ${colorField("رنگ هدر", "header")}
+    ${colorField("رنگ فوتر", "footer")}
   </div>
+  <p class="note">رنگ هدر و فوتر: اگر «خودکار» بماند، قالب رنگ پیش‌فرض خود را برای هدر/فوتر استفاده می‌کند. هدر بالای سایت و فوتر پایین سایت است؛ اگر نمی‌دانید چه رنگی بگذارید، خودکار را نگه دارید.</p>
   <div class="grid2">
     <label class="field"><span class="label">فونت</span>
       <select class="select" data-sfield="design.font">${FONT_CHOICES.map(
@@ -775,7 +781,8 @@ export function editorPage() {
           <div class="color-grid">${colorField("رنگ اصلی", "primary")}${colorField("رنگ مکمل", "accent")}${colorField("پس‌زمینه", "background")}${colorField(
             "متن",
             "text"
-          )}</div>
+          )}${colorField("رنگ هدر", "header")}${colorField("رنگ فوتر", "footer")}</div>
+          <p class="note">رنگ هدر و فوتر اختیاری است؛ «خودکار» یعنی رنگ پیش‌فرض قالب استفاده شود. هدر بالای سایت، فوتر پایین سایت.</p>
           <div class="grid2">
             <label class="field"><span class="label">فونت</span>
               <select class="select" data-sfield="design.font">${FONT_CHOICES.map(

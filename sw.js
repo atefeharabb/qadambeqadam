@@ -1,4 +1,4 @@
-const CACHE = "qadam-v10";
+const CACHE = "qadam-v11";
 const ASSETS = [
   "./",
   "./index.html",

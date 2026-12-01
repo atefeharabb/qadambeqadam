@@ -329,6 +329,11 @@ async function onAction(element) {
     render("build");
     return;
   }
+  if (act === "auto-color") {
+    setValue(`design.${value}`, "");
+    render(current);
+    return;
+  }
   if (act === "step") {
     S.step = Math.max(0, Math.min(P.STEPS.length - 1, Number(value) || 0));
     S.error = "";

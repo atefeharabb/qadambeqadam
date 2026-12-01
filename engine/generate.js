@@ -70,7 +70,9 @@ export function normalizeDesign(input, template) {
     font,
     heading,
     theme,
-    style: design.style || template.styles[0] || "modern"
+    style: design.style || template.styles[0] || "modern",
+    header: safeColor(design.header, ""),
+    footer: safeColor(design.footer, "")
   };
 }
 

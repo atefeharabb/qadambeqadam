@@ -39,7 +39,9 @@ function blankData() {
       text: "#111827",
       font: "vazir",
       theme: "light",
-      style: "modern"
+      style: "modern",
+      header: "",
+      footer: ""
     },
     pages: ["home", "about", "services", "contact"],
     customPages: [],
